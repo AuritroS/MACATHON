@@ -4,12 +4,110 @@ import { useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { supabase } from '@/lib/supabase';
 import { EmergencyPacket } from '@/lib/types';
-import { type HazardPopupModel } from '@/lib/hazardPresentation';
+import {
+  buildPacketDetailModel,
+  getHazardColor,
+  type HazardPopupModel,
+} from '@/lib/hazardPresentation';
 
 const DashboardMap = dynamic(() => import('@/components/DashboardMap'), { ssr: false });
 
-function fieldValue(model: HazardPopupModel | null, label: string, fallback = 'Unknown') {
-  return model?.fields.find(field => field.label === label)?.value ?? fallback;
+function buildOverviewModel(stats: { total: number; danger: number; safe: number; gps: number }): HazardPopupModel {
+  return {
+    sourceLabel: 'Sentinel',
+    sourceDetail: 'Global monitoring',
+    title: 'Live hazard monitoring',
+    hazardLabel: 'System Overview',
+    hazardAccent: getHazardColor('unknown'),
+    summary: `Tracking ${stats.total} live reports, ${stats.danger} danger packets, and active global hazard layers in one operational view.`,
+    fields: [
+      { label: 'Live Reports', value: String(stats.total), emphasis: true },
+      { label: 'Danger Reports', value: String(stats.danger), emphasis: true },
+      { label: 'Stable Reports', value: String(stats.safe) },
+      { label: 'GPS Fixes', value: String(stats.gps) },
+      { label: 'Coverage', value: 'USGS, GDACS, NASA FIRMS, NASA EONET' },
+      { label: 'Source Priority', value: 'USGS over GDACS for earthquakes, FIRMS over GDACS and EONET for wildfires' },
+    ],
+  };
+}
+
+function DetailSidebar({ model }: { model: HazardPopupModel }) {
+  return (
+    <aside className="surface-low ambient-shadow hidden w-[420px] shrink-0 flex-col lg:flex">
+      <div className="flex-1 overflow-y-auto p-8">
+        <div className="mb-6 flex items-start justify-between gap-4">
+          <div>
+            <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.24em]" style={{ color: model.hazardAccent }}>
+              {model.sourceLabel}
+            </p>
+            <h1 className="font-headline text-4xl font-bold leading-none tracking-[-0.04em] text-[var(--on-surface)]">
+              {model.title}
+            </h1>
+            {model.sourceDetail ? (
+              <p className="mt-3 text-xs uppercase tracking-[0.18em] text-[var(--on-surface-variant)]">
+                {model.sourceDetail}
+              </p>
+            ) : null}
+          </div>
+          <span
+            className="rounded-full border px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em]"
+            style={{
+              color: model.hazardAccent,
+              borderColor: `${model.hazardAccent}55`,
+              backgroundColor: `${model.hazardAccent}18`,
+            }}
+          >
+            {model.hazardLabel}
+          </span>
+        </div>
+
+        {model.summary ? (
+          <div className="surface-container mb-6 rounded-2xl p-5">
+            <div className="mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--on-surface-variant)]">
+              Summary
+            </div>
+            <p className="text-sm leading-7 text-[rgb(246_246_252_/_0.82)]">
+              {model.summary}
+            </p>
+          </div>
+        ) : null}
+
+        <div className="mb-6 grid grid-cols-2 gap-4">
+          {model.fields.map(field => (
+            <div
+              key={field.label}
+              className="surface-container rounded-2xl p-4"
+              style={field.accent ? { borderColor: `${field.accent}44` } : undefined}
+            >
+              <div className="mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--on-surface-variant)]">
+                {field.label}
+              </div>
+              <div
+                className={field.emphasis ? 'font-headline text-2xl font-bold text-[var(--on-surface)]' : 'text-sm text-[rgb(246_246_252_/_0.82)]'}
+                style={field.accent ? { color: field.accent } : undefined}
+              >
+                {field.value}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {model.link ? (
+          <a
+            className="inline-flex rounded-full border border-[rgb(106_178_255_/_0.22)] bg-[rgb(106_178_255_/_0.08)] px-4 py-2 text-xs font-bold uppercase tracking-[0.14em] text-[var(--primary)]"
+            href={model.link.href}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {model.link.label}
+          </a>
+        ) : null}
+      </div>
+      <div className="surface-container px-8 py-5 text-xs text-[var(--on-surface-variant)]">
+        Selection details are shown here instead of on-map popups.
+      </div>
+    </aside>
+  );
 }
 
 export default function DashboardPage() {
@@ -68,45 +166,29 @@ export default function DashboardPage() {
     [packets],
   );
 
-  const panelTitle = focusedHazard?.title
-    ?? selected?.display_name
-    ?? latestCritical?.display_name
-    ?? 'Global Situation Overview';
-
-  const panelEyebrow = focusedHazard
-    ? `HAZARD: ${focusedHazard.hazardLabel.toUpperCase()}`
-    : selected
-      ? `PACKET: ${selected.status}`
-      : 'GLOBAL MONITORING';
-
-  const panelSummary = focusedHazard?.summary
-    ?? selected?.note
-    ?? 'Calm editorial monitoring view across live hazard layers and packet traffic.';
-
-  const primaryMetric = focusedHazard?.fields[0]?.value ?? `${stats.total}`;
-  const primaryMetricLabel = focusedHazard?.fields[0]?.label ?? 'Live Reports';
-  const secondaryMetric = focusedHazard?.fields[1]?.value ?? `${stats.danger}`;
-  const secondaryMetricLabel = focusedHazard?.fields[1]?.label ?? 'Danger Reports';
-  const tertiaryMetric = focusedHazard?.fields[2]?.value ?? `${stats.gps}`;
-  const tertiaryMetricLabel = focusedHazard?.fields[2]?.label ?? 'GPS Fixes';
+  const detailModel = useMemo(() => {
+    if (focusedHazard) return focusedHazard;
+    if (selected) return buildPacketDetailModel(selected);
+    return buildOverviewModel(stats);
+  }, [focusedHazard, selected, stats]);
 
   return (
     <div className="surface-base h-screen overflow-hidden text-[var(--on-surface)]">
       <header className="fixed inset-x-0 top-0 z-50 flex h-16 items-center justify-between bg-[#07090d]/80 px-6 backdrop-blur-xl">
         <div className="flex items-center gap-8">
           <div className="font-headline text-xl font-bold tracking-[-0.03em] text-white">Sentinel</div>
-          <nav className="hidden items-center gap-6 md:flex">
-            <span className="font-headline border-b-2 border-[var(--primary)] py-1 text-sm text-[var(--primary)]">Global Map</span>
-            <span className="font-headline py-1 text-sm text-[var(--on-surface-variant)]">Analytics</span>
-            <span className="font-headline py-1 text-sm text-[var(--on-surface-variant)]">Reports</span>
-          </nav>
-        </div>
-        <div className="flex items-center gap-4">
-          <button className="glass-panel flex h-10 w-10 items-center justify-center rounded-lg text-[var(--on-surface-variant)]">⟳</button>
-          <button className="glass-panel flex h-10 w-10 items-center justify-center rounded-lg text-[var(--on-surface-variant)]">⚙</button>
-          <div className="surface-container flex h-10 w-10 items-center justify-center rounded-lg font-headline text-sm font-bold text-[var(--primary)]">
-            AR
+          <div className="hidden items-center gap-4 md:flex">
+            <span className="rounded-md bg-[rgb(106_178_255_/_0.12)] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--primary)]">
+              Global Map
+            </span>
+            <span className="text-xs text-[var(--on-surface-variant)]">
+              {stats.total} live reports
+            </span>
           </div>
+        </div>
+        <div className="flex items-center gap-3 text-xs text-[var(--on-surface-variant)]">
+          <span>{stats.danger} critical</span>
+          <span>{stats.gps} mapped</span>
         </div>
       </header>
 
@@ -117,24 +199,21 @@ export default function DashboardPage() {
             <p className="mt-1 text-xs text-[var(--on-surface-variant)]">Live Monitoring</p>
           </div>
 
-          <nav className="space-y-1 px-3">
-            {[
-              ['Dashboard', true],
-              ['Global Map', false],
-              ['Live Feed', false],
-              ['Analytics', false],
-              ['Reports', false],
-            ].map(([label, active]) => (
-              <div
-                key={label}
-                className={`flex items-center gap-3 px-4 py-3 text-sm ${active ? 'bg-[rgb(68_165_255_/_0.1)] text-[var(--primary)]' : 'text-[var(--on-surface-variant)]'}`}
-                style={active ? { boxShadow: 'inset 3px 0 0 var(--primary)' } : undefined}
-              >
-                <span className="text-base">{active ? '▣' : '◦'}</span>
-                <span>{label}</span>
+          <div className="space-y-4 px-6 text-sm text-[var(--on-surface-variant)]">
+            <div className="rounded-xl bg-[rgb(68_165_255_/_0.08)] px-4 py-4 text-[var(--primary)]">
+              <div className="text-[10px] font-bold uppercase tracking-[0.16em]">Overview</div>
+              <div className="mt-2 text-sm text-[var(--on-surface)]">Live map, hazard feeds, and emergency packets.</div>
+            </div>
+            <div className="surface-container rounded-xl px-4 py-4">
+              <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--on-surface-variant)]">Coverage</div>
+              <div className="mt-2 space-y-2">
+                <div>USGS Earthquakes</div>
+                <div>GDACS Global Disasters</div>
+                <div>NASA FIRMS Wildfires</div>
+                <div>NASA EONET Natural Events</div>
               </div>
-            ))}
-          </nav>
+            </div>
+          </div>
 
           <div className="mt-auto p-5">
             <div className="surface-high rounded-xl p-4">
@@ -143,11 +222,8 @@ export default function DashboardPage() {
                 <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--on-surface-variant)]">Critical Alert</span>
               </div>
               <div className="text-sm text-[var(--on-surface)]">
-                {latestCritical?.note ?? latestCritical?.display_name ?? 'No critical packet selected'}
+                {latestCritical?.note ?? latestCritical?.display_name ?? 'No critical packet currently selected'}
               </div>
-              <button className="mt-4 h-10 w-full rounded-md bg-[var(--error-container,rgba(159,5,25,0.9))] text-[10px] font-bold uppercase tracking-[0.12em] text-white">
-                Respond
-              </button>
             </div>
           </div>
         </aside>
@@ -163,98 +239,7 @@ export default function DashboardPage() {
             />
           </section>
 
-          <aside className="surface-low ambient-shadow hidden w-[420px] shrink-0 flex-col lg:flex">
-            <div className="flex-1 overflow-y-auto p-8">
-              <div className="mb-8 flex items-start justify-between gap-4">
-                <div>
-                  <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.24em]" style={{ color: focusedHazard?.hazardAccent ?? 'var(--secondary)' }}>
-                    {panelEyebrow}
-                  </p>
-                  <h1 className="font-headline text-4xl font-bold leading-none tracking-[-0.04em] text-[var(--on-surface)]">
-                    {panelTitle}
-                  </h1>
-                </div>
-                <span className="rounded-md bg-[rgb(255_152_0_/_0.18)] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--secondary)]">
-                  {focusedHazard ? 'ACTIVE' : 'LIVE'}
-                </span>
-              </div>
-
-              <div className="mb-8 grid grid-cols-2 gap-4">
-                <div className="surface-container col-span-2 rounded-xl p-5">
-                  <p className="mb-4 text-[10px] font-medium uppercase tracking-[0.18em] text-[var(--on-surface-variant)]">
-                    {primaryMetricLabel}
-                  </p>
-                  <div className="flex items-end justify-between">
-                    <span className="font-headline text-5xl font-bold leading-none text-[var(--on-surface)]">
-                      {primaryMetric}
-                    </span>
-                    <div className="flex h-12 items-end gap-1">
-                      {[18, 24, 30, 38, 48].map(height => (
-                        <span key={height} className="w-1.5 bg-[var(--primary)]" style={{ height, opacity: height / 52 }} />
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="surface-container rounded-xl p-4">
-                  <div className="mb-2 text-[10px] font-medium uppercase tracking-[0.18em] text-[var(--on-surface-variant)]">
-                    {secondaryMetricLabel}
-                  </div>
-                  <div className="font-headline text-2xl font-bold text-[var(--on-surface)]">{secondaryMetric}</div>
-                  <div className="mt-1 text-[10px]" style={{ color: focusedHazard?.hazardAccent ?? 'var(--secondary)' }}>
-                    {focusedHazard ? fieldValue(focusedHazard, 'Time') : `${stats.danger} critical`}
-                  </div>
-                </div>
-
-                <div className="surface-container rounded-xl p-4">
-                  <div className="mb-2 text-[10px] font-medium uppercase tracking-[0.18em] text-[var(--on-surface-variant)]">
-                    {tertiaryMetricLabel}
-                  </div>
-                  <div className="font-headline text-2xl font-bold text-[var(--on-surface)]">{tertiaryMetric}</div>
-                  <div className="mt-1 text-[10px] text-[var(--on-surface-variant)]">
-                    {focusedHazard ? fieldValue(focusedHazard, 'Geometry') : `${stats.gps} mapped`}
-                  </div>
-                </div>
-
-                <div className="surface-container col-span-2 rounded-xl p-5">
-                  <div className="mb-4 flex items-center justify-between">
-                    <span className="text-[10px] font-medium uppercase tracking-[0.18em] text-[var(--on-surface-variant)]">Containment Status</span>
-                    <span className="text-[10px] font-bold text-[var(--on-surface)]">
-                      {focusedHazard ? fieldValue(focusedHazard, 'Severity') : `${stats.safe} stable`}
-                    </span>
-                  </div>
-                  <div className="surface-highest h-1.5 w-full overflow-hidden rounded-full">
-                    <div className="h-full bg-[var(--secondary)]" style={{ width: focusedHazard ? '42%' : `${Math.min(100, Math.max(8, stats.safe * 8))}%` }} />
-                  </div>
-                </div>
-              </div>
-
-              <div className="mb-8 space-y-4">
-                <h3 className="font-headline text-sm font-bold uppercase tracking-[0.18em] text-[var(--on-surface-variant)]">
-                  Live Intelligence Summary
-                </h3>
-                <p className="text-sm leading-7 text-[rgb(246_246_252_/_0.8)]">
-                  {panelSummary}
-                </p>
-              </div>
-
-              <button className="mb-6 flex h-14 w-full items-center justify-center gap-3 rounded-xl bg-gradient-to-r from-[var(--primary)] to-[var(--primary-container)] font-bold text-black transition hover:brightness-110">
-                <span>⟐</span>
-                <span>Deploy Emergency Response</span>
-              </button>
-            </div>
-
-            <div className="surface-container px-8 py-5">
-              <div className="grid grid-cols-2 gap-3">
-                <button className="surface-high rounded-xl px-4 py-4 text-sm font-medium text-[var(--on-surface-variant)]">
-                  Export Data
-                </button>
-                <button className="surface-high rounded-xl px-4 py-4 text-sm font-medium text-[var(--on-surface-variant)]">
-                  Notify Partners
-                </button>
-              </div>
-            </div>
-          </aside>
+          <DetailSidebar model={detailModel} />
         </main>
       </div>
     </div>

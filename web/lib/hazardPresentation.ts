@@ -1,3 +1,5 @@
+import { EmergencyPacket, statusColor, timeSince } from '@/lib/types';
+
 export type HazardKind =
   | 'earthquake'
   | 'tsunami'
@@ -25,6 +27,35 @@ export interface HazardPopupModel {
   summary?: string;
   fields: PopupField[];
   link?: { label: string; href: string };
+}
+
+export function buildPacketDetailModel(packet: EmergencyPacket): HazardPopupModel {
+  const accent = statusColor(packet.status);
+  const identity = packet.display_name ?? packet.user_id.slice(0, 8);
+
+  return {
+    sourceLabel: 'Emergency Packet',
+    sourceDetail: 'Mesh report',
+    title: identity,
+    titleAccent: accent,
+    hazardLabel: packet.status,
+    hazardAccent: accent,
+    summary: packet.note ?? 'Live packet received from the emergency reporting mesh.',
+    fields: [
+      { label: 'Status', value: packet.status, accent, emphasis: true },
+      { label: 'Tier', value: packet.connectivity_tier ?? 'Unknown', emphasis: true },
+      { label: 'Attempts', value: String(packet.delivery_attempts) },
+      { label: 'Delivered', value: timeSince(packet.delivered_at) },
+      {
+        label: 'Coordinates',
+        value:
+          packet.lat != null && packet.lng != null
+            ? `${packet.lat.toFixed(4)}, ${packet.lng.toFixed(4)}`
+            : 'No GPS fix',
+      },
+      { label: 'Relayed By', value: packet.relayed_by ? packet.relayed_by.slice(0, 8) : 'Direct' },
+    ],
+  };
 }
 
 export function getHazardColor(kind: HazardKind): string {

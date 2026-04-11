@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useEffect, useCallback, useState } from 'react';
-import Map, { Marker, NavigationControl, MapRef, Source, Layer, Popup } from 'react-map-gl/mapbox';
+import Map, { Marker, NavigationControl, MapRef, Source, Layer } from 'react-map-gl/mapbox';
 import type * as GeoJSON from 'geojson';
 import { EmergencyPacket, statusColor } from '@/lib/types';
 import {
@@ -14,9 +14,6 @@ import {
   getHazardColor,
   getHazardKindFromEonetCategory,
   getHazardKindFromGdacsEventType,
-  popupCardStyle,
-  popupLabelStyle,
-  popupValueStyle,
 } from '@/lib/hazardPresentation';
 
 const USGS_URL =
@@ -24,18 +21,19 @@ const USGS_URL =
 const GDACS_URL = 'https://www.gdacs.org/gdacsapi/api/Events/geteventlist/EVENTS4APP';
 const FIRMS_SOURCE = 'MODIS_NRT';
 const EONET_URL = 'https://eonet.gsfc.nasa.gov/api/v3/events/geojson?status=open&limit=200';
+const MIN_ZOOM_EQ_RADII = 1.5;
+const MIN_ZOOM_GDACS = 1.5;
+const MIN_ZOOM_EONET_AREAS = 2;
+const MIN_ZOOM_EONET_POINTS = 2.5;
+const MIN_ZOOM_FIRMS = 3;
+const MAX_GDACS_EVENTS = 80;
+const MAX_EONET_EVENTS = 120;
 
 interface EqProperties {
   mag: number;
   place: string;
   time: number;
   depth: number;
-}
-
-interface EqPopupState {
-  longitude: number;
-  latitude: number;
-  properties: EqProperties;
 }
 
 interface GdacsProperties {
@@ -62,11 +60,6 @@ interface GdacsProperties {
   hazardKind?: HazardKind;
 }
 
-interface GdacsPopupState {
-  longitude: number;
-  latitude: number;
-  properties: GdacsProperties;
-}
 
 interface FireProperties {
   latitude: number;
@@ -81,11 +74,6 @@ interface FireProperties {
   hazardKind: 'wildfire';
 }
 
-interface FirePopupState {
-  longitude: number;
-  latitude: number;
-  properties: FireProperties;
-}
 
 interface EonetCategory {
   id?: string;
@@ -111,11 +99,6 @@ interface EonetProperties {
   sourceLabel?: string;
 }
 
-interface EonetPopupState {
-  longitude: number;
-  latitude: number;
-  properties: EonetProperties;
-}
 
 interface Props {
   packets: EmergencyPacket[];
@@ -280,13 +263,11 @@ export default function DashboardMap({ packets, selected, onSelect, onHazardFocu
   const [eqVisible, setEqVisible] = useState(true);
   const [eqData, setEqData] = useState<GeoJSON.FeatureCollection | null>(null);
   const [eqRadiusData, setEqRadiusData] = useState<GeoJSON.FeatureCollection | null>(null);
-  const [eqPopup, setEqPopup] = useState<EqPopupState | null>(null);
   const [fireVisible, setFireVisible] = useState(true);
   const [fireData, setFireData] = useState<GeoJSON.FeatureCollection>({
     type: 'FeatureCollection',
     features: [],
   });
-  const [firePopup, setFirePopup] = useState<FirePopupState | null>(null);
   const [eonetVisible, setEonetVisible] = useState(true);
   const [eonetPointData, setEonetPointData] = useState<GeoJSON.FeatureCollection>({
     type: 'FeatureCollection',
@@ -296,7 +277,6 @@ export default function DashboardMap({ packets, selected, onSelect, onHazardFocu
     type: 'FeatureCollection',
     features: [],
   });
-  const [eonetPopup, setEonetPopup] = useState<EonetPopupState | null>(null);
 
   // ── GDACS global disasters layer ────────────────────────────────────────
   const [gdacsVisible, setGdacsVisible] = useState(true);
@@ -304,7 +284,6 @@ export default function DashboardMap({ packets, selected, onSelect, onHazardFocu
     type: 'FeatureCollection',
     features: [],
   });
-  const [gdacsPopup, setGdacsPopup] = useState<GdacsPopupState | null>(null);
   const [gdacsGeometryData, setGdacsGeometryData] = useState<GeoJSON.FeatureCollection | null>(null);
   const [gdacsGeometryKey, setGdacsGeometryKey] = useState<string | null>(null);
   const [gdacsGeometryColor, setGdacsGeometryColor] = useState<string | null>(null);
@@ -363,7 +342,7 @@ export default function DashboardMap({ packets, selected, onSelect, onHazardFocu
         const features = rawFeatures
           .map(normalizeEonetFeature)
           .filter((feature): feature is GeoJSON.Feature => feature != null)
-          .slice(0, 200);
+          .slice(0, MAX_EONET_EVENTS);
 
         setEonetPointData({
           type: 'FeatureCollection',
@@ -426,7 +405,7 @@ export default function DashboardMap({ packets, selected, onSelect, onHazardFocu
             const props = feature.properties as GdacsProperties | undefined;
             return geometryType === 'Point' && props?.eventtype !== 'EQ' && props?.eventtype !== 'WF';
           })
-          .slice(0, 100)
+          .slice(0, MAX_GDACS_EVENTS)
           .map(feature => ({
             ...feature,
             properties: {
@@ -496,26 +475,17 @@ export default function DashboardMap({ packets, selected, onSelect, onHazardFocu
         }}
         interactiveLayerIds={[
           ...(eqVisible ? ['earthquakes-circles'] : []),
-          ...(gdacsVisible ? ['gdacs-events-circles'] : []),
-          ...(fireVisible && mapZoom >= 3 ? ['wildfire-hotspots'] : []),
-          ...(eonetVisible ? ['eonet-events-points', 'eonet-events-areas'] : []),
+          ...(gdacsVisible && mapZoom >= MIN_ZOOM_GDACS ? ['gdacs-events-circles'] : []),
+          ...(fireVisible && mapZoom >= MIN_ZOOM_FIRMS ? ['wildfire-hotspots'] : []),
+          ...(eonetVisible && mapZoom >= MIN_ZOOM_EONET_POINTS ? ['eonet-events-points'] : []),
+          ...(eonetVisible && mapZoom >= MIN_ZOOM_EONET_AREAS ? ['eonet-events-areas'] : []),
         ]}
         onClick={e => {
           const feature = e.features?.[0];
           if (feature?.layer?.id === 'earthquakes-circles') {
             const model = buildEarthquakePopupModel(feature.properties as EqProperties);
-            const coords = (feature.geometry as GeoJSON.Point).coordinates;
-            setEqPopup({
-              longitude: coords[0],
-              latitude: coords[1],
-              properties: feature.properties as EqProperties,
-            });
-            setGdacsPopup(null);
-            setFirePopup(null);
-            setEonetPopup(null);
             onHazardFocus?.(model);
           } else if (feature?.layer?.id === 'gdacs-events-circles') {
-            const coords = (feature.geometry as GeoJSON.Point).coordinates;
             const clickedProperties = feature.properties as GdacsProperties;
             const matchingFeature = gdacsData.features.find(candidate => {
               const candidateProps = candidate.properties as GdacsProperties | undefined;
@@ -528,15 +498,7 @@ export default function DashboardMap({ packets, selected, onSelect, onHazardFocu
               (matchingFeature?.properties as GdacsProperties | undefined) ?? clickedProperties;
             const hazardColor = getHazardColor(getHazardKindFromGdacsEventType(properties.eventtype));
 
-            setGdacsPopup({
-              longitude: coords[0],
-              latitude: coords[1],
-              properties,
-            });
-            setEqPopup(null);
             setGdacsGeometryColor(hazardColor);
-            setFirePopup(null);
-            setEonetPopup(null);
             onHazardFocus?.(buildGdacsPopupModel(properties));
 
             const geometryKey = `${properties.eventtype ?? 'unknown'}:${properties.eventid ?? 'unknown'}:${properties.episodeid ?? 'unknown'}`;
@@ -587,46 +549,16 @@ export default function DashboardMap({ packets, selected, onSelect, onHazardFocu
           } else {
             if (feature?.layer?.id === 'wildfire-hotspots') {
               const model = buildFirePopupModel(feature.properties as FireProperties);
-              const coords = (feature.geometry as GeoJSON.Point).coordinates;
-              setFirePopup({
-                longitude: coords[0],
-                latitude: coords[1],
-                properties: feature.properties as FireProperties,
-              });
-              setEqPopup(null);
-              setGdacsPopup(null);
-              setEonetPopup(null);
               onHazardFocus?.(model);
               return;
             }
 
             if (feature?.layer?.id === 'eonet-events-points' || feature?.layer?.id === 'eonet-events-areas') {
               const model = buildEonetPopupModel(feature.properties as EonetProperties);
-              if (feature.geometry.type === 'Point') {
-                const coords = (feature.geometry as GeoJSON.Point).coordinates;
-                setEonetPopup({
-                  longitude: coords[0],
-                  latitude: coords[1],
-                  properties: feature.properties as EonetProperties,
-                });
-              } else {
-                setEonetPopup({
-                  longitude: e.lngLat.lng,
-                  latitude: e.lngLat.lat,
-                  properties: feature.properties as EonetProperties,
-                });
-              }
-              setEqPopup(null);
-              setGdacsPopup(null);
-              setFirePopup(null);
               onHazardFocus?.(model);
               return;
             }
 
-            setEqPopup(null);
-            setGdacsPopup(null);
-            setFirePopup(null);
-            setEonetPopup(null);
             onHazardFocus?.(null);
           }
         }}
@@ -661,7 +593,7 @@ export default function DashboardMap({ packets, selected, onSelect, onHazardFocu
         )}
 
         {/* ── GDACS global disaster centroids ─────────────────────────── */}
-        {gdacsVisible && (
+        {gdacsVisible && mapZoom >= MIN_ZOOM_GDACS && (
           <Source id="gdacs-events" type="geojson" data={gdacsData}>
             <Layer
               id="gdacs-events-circles"
@@ -685,7 +617,7 @@ export default function DashboardMap({ packets, selected, onSelect, onHazardFocu
                   'drought', getHazardColor('drought'),
                   getHazardColor('unknown'),
                 ] as unknown as string,
-                'circle-opacity': 0.85,
+                'circle-opacity': 0.76,
                 'circle-stroke-width': 1.5,
                 'circle-stroke-color': 'rgba(15,23,42,0.9)',
               }}
@@ -693,26 +625,26 @@ export default function DashboardMap({ packets, selected, onSelect, onHazardFocu
           </Source>
         )}
 
-        {fireVisible && mapZoom >= 3 && (
+        {fireVisible && mapZoom >= MIN_ZOOM_FIRMS && (
           <Source id="wildfire-firms" type="geojson" data={fireData}>
             <Layer
               id="wildfire-hotspots"
               type="circle"
-              minzoom={3}
+              minzoom={MIN_ZOOM_FIRMS}
               paint={{
                 'circle-radius': [
                   'interpolate', ['linear'], ['get', 'frp'],
-                  0, 3,
-                  20, 5,
-                  80, 7,
-                  200, 10,
+                  0, 2.5,
+                  20, 4,
+                  80, 6,
+                  200, 8,
                 ] as unknown as number,
                 'circle-color': getHazardColor('wildfire'),
                 'circle-opacity': [
                   'interpolate', ['linear'], ['get', 'confidence'],
-                  0, 0.45,
-                  50, 0.65,
-                  100, 0.85,
+                  0, 0.32,
+                  50, 0.5,
+                  100, 0.72,
                 ] as unknown as number,
                 'circle-stroke-width': 1,
                 'circle-stroke-color': 'rgba(255,255,255,0.35)',
@@ -721,12 +653,12 @@ export default function DashboardMap({ packets, selected, onSelect, onHazardFocu
           </Source>
         )}
 
-        {eonetVisible && eonetAreaData.features.length > 0 && (
+        {eonetVisible && eonetAreaData.features.length > 0 && mapZoom >= MIN_ZOOM_EONET_AREAS && (
           <Source id="eonet-areas" type="geojson" data={eonetAreaData}>
             <Layer
               id="eonet-events-areas"
               type="fill"
-              minzoom={2}
+              minzoom={MIN_ZOOM_EONET_AREAS}
               paint={{
                 'fill-color': [
                   'match', ['get', 'hazardKind'],
@@ -736,7 +668,7 @@ export default function DashboardMap({ packets, selected, onSelect, onHazardFocu
                   'drought', getHazardColor('drought'),
                   getHazardColor('unknown'),
                 ] as unknown as string,
-                'fill-opacity': 0.16,
+                'fill-opacity': 0.11,
                 'fill-outline-color': [
                   'match', ['get', 'hazardKind'],
                   'storm', getHazardColor('storm'),
@@ -750,14 +682,14 @@ export default function DashboardMap({ packets, selected, onSelect, onHazardFocu
           </Source>
         )}
 
-        {eonetVisible && eonetPointData.features.length > 0 && mapZoom >= 2 && (
+        {eonetVisible && eonetPointData.features.length > 0 && mapZoom >= MIN_ZOOM_EONET_POINTS && (
           <Source id="eonet-points" type="geojson" data={eonetPointData}>
             <Layer
               id="eonet-events-points"
               type="circle"
-              minzoom={2}
+              minzoom={MIN_ZOOM_EONET_POINTS}
               paint={{
-                'circle-radius': 6,
+                'circle-radius': 5,
                 'circle-color': [
                   'match', ['get', 'hazardKind'],
                   'storm', getHazardColor('storm'),
@@ -766,7 +698,7 @@ export default function DashboardMap({ packets, selected, onSelect, onHazardFocu
                   'drought', getHazardColor('drought'),
                   getHazardColor('unknown'),
                 ] as unknown as string,
-                'circle-opacity': 0.8,
+                'circle-opacity': 0.68,
                 'circle-stroke-width': 1.2,
                 'circle-stroke-color': 'rgba(15,23,42,0.7)',
               }}
@@ -775,11 +707,12 @@ export default function DashboardMap({ packets, selected, onSelect, onHazardFocu
         )}
 
         {/* ── Earthquake radius fills (below epicenter dots) ──────────── */}
-        {eqRadiusData && eqVisible && (
+        {eqRadiusData && eqVisible && mapZoom >= MIN_ZOOM_EQ_RADII && (
           <Source id="earthquakes-radii" type="geojson" data={eqRadiusData}>
             <Layer
               id="earthquakes-radii-fill"
               type="fill"
+              minzoom={MIN_ZOOM_EQ_RADII}
               paint={{
                 'fill-color': [
                   'step', ['get', 'mag'],
@@ -798,6 +731,7 @@ export default function DashboardMap({ packets, selected, onSelect, onHazardFocu
             <Layer
               id="earthquakes-radii-outline"
               type="line"
+              minzoom={MIN_ZOOM_EQ_RADII}
               paint={{
                 'line-color': [
                   'step', ['get', 'mag'],
@@ -848,60 +782,6 @@ export default function DashboardMap({ packets, selected, onSelect, onHazardFocu
           </Source>
         )}
 
-        {/* ── Earthquake click popup ─────────────────────────────────── */}
-        {eqPopup && (
-          <Popup
-            longitude={eqPopup.longitude}
-            latitude={eqPopup.latitude}
-            onClose={() => setEqPopup(null)}
-            closeOnClick={false}
-            maxWidth="260px"
-            style={{ opacity: 0.94 }}
-          >
-            <HazardPopupCard model={buildEarthquakePopupModel(eqPopup.properties)} />
-          </Popup>
-        )}
-
-        {/* ── GDACS click popup ───────────────────────────────────────── */}
-        {gdacsPopup && (
-          <Popup
-            longitude={gdacsPopup.longitude}
-            latitude={gdacsPopup.latitude}
-            onClose={() => setGdacsPopup(null)}
-            closeOnClick={false}
-            maxWidth="280px"
-            style={{ opacity: 0.94 }}
-          >
-            <HazardPopupCard model={buildGdacsPopupModel(gdacsPopup.properties)} />
-          </Popup>
-        )}
-
-        {firePopup && (
-          <Popup
-            longitude={firePopup.longitude}
-            latitude={firePopup.latitude}
-            onClose={() => setFirePopup(null)}
-            closeOnClick={false}
-            maxWidth="280px"
-            style={{ opacity: 0.94 }}
-          >
-            <HazardPopupCard model={buildFirePopupModel(firePopup.properties)} />
-          </Popup>
-        )}
-
-        {eonetPopup && (
-          <Popup
-            longitude={eonetPopup.longitude}
-            latitude={eonetPopup.latitude}
-            onClose={() => setEonetPopup(null)}
-            closeOnClick={false}
-            maxWidth="280px"
-            style={{ opacity: 0.94 }}
-          >
-            <HazardPopupCard model={buildEonetPopupModel(eonetPopup.properties)} />
-          </Popup>
-        )}
-
         {/* ── Emergency packet markers (unchanged) ───────────────────── */}
         {withCoords.map(packet => {
           const isSelected = selected?.id === packet.id;
@@ -945,7 +825,7 @@ export default function DashboardMap({ packets, selected, onSelect, onHazardFocu
 
       {/* ── Layer toggle (top-left, above GL canvas) ───────────────────── */}
       <button
-        onClick={() => { setEqVisible(v => !v); setEqPopup(null); onHazardFocus?.(null); }}
+        onClick={() => { setEqVisible(v => !v); onHazardFocus?.(null); }}
         style={{
           position: 'absolute',
           top: 10,
@@ -983,7 +863,6 @@ export default function DashboardMap({ packets, selected, onSelect, onHazardFocu
         onClick={() => {
           setGdacsVisible(v => {
             if (v) {
-              setGdacsPopup(null);
               setGdacsGeometryData(null);
               setGdacsGeometryKey(null);
               setGdacsGeometryColor(null);
@@ -1026,7 +905,7 @@ export default function DashboardMap({ packets, selected, onSelect, onHazardFocu
       </button>
 
       <button
-        onClick={() => { setFireVisible(v => !v); setFirePopup(null); onHazardFocus?.(null); }}
+        onClick={() => { setFireVisible(v => !v); onHazardFocus?.(null); }}
         style={{
           position: 'absolute',
           top: 10,
@@ -1061,7 +940,7 @@ export default function DashboardMap({ packets, selected, onSelect, onHazardFocu
       </button>
 
       <button
-        onClick={() => { setEonetVisible(v => !v); setEonetPopup(null); onHazardFocus?.(null); }}
+        onClick={() => { setEonetVisible(v => !v); onHazardFocus?.(null); }}
         style={{
           position: 'absolute',
           top: 10,
@@ -1161,101 +1040,12 @@ export default function DashboardMap({ packets, selected, onSelect, onHazardFocu
               <div>Point size shows severity or intensity when available.</div>
               <div>Filled areas show source-provided event geometry.</div>
               <div>GDACS wildfire events are suppressed in favor of FIRMS hotspots.</div>
-              <div>FIRMS appears from zoom level 3; EONET points appear from zoom level 2.</div>
+              <div>GDACS and earthquake radii appear from zoom level 1.5, with EONET areas from 2.</div>
+              <div>EONET points appear from zoom level 2.5 and FIRMS hotspots from zoom level 3.</div>
             </div>
           </div>
         )}
       </div>
-    </div>
-  );
-}
-
-function HazardPopupCard({ model }: { model: HazardPopupModel }) {
-  const primaryFields = model.fields.slice(0, 2);
-  const secondaryFields = model.fields.slice(2);
-
-  return (
-    <div style={popupCardStyle(240)}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 10 }}>
-        <div>
-          <div style={{ ...popupLabelStyle(), marginBottom: 6 }}>{model.sourceLabel}</div>
-          <div style={{ fontSize: 14, color: model.titleAccent ?? '#0f172a', fontWeight: 800, lineHeight: 1.3, maxWidth: 190 }}>
-            {model.title}
-          </div>
-          {model.sourceDetail && (
-            <div style={{ marginTop: 4, fontSize: 11, color: '#64748b', fontWeight: 700 }}>
-              {model.sourceDetail}
-            </div>
-          )}
-        </div>
-        <div
-          style={{
-            minWidth: 72,
-            padding: '5px 8px',
-            borderRadius: 999,
-            backgroundColor: `${model.hazardAccent}22`,
-            border: `1px solid ${model.hazardAccent}44`,
-            textAlign: 'center',
-          }}
-        >
-          <div style={{ fontSize: 10, color: '#64748b', fontWeight: 700, letterSpacing: 0.6, textTransform: 'uppercase' }}>
-            Hazard
-          </div>
-          <div style={{ fontSize: 12, color: model.hazardAccent, fontWeight: 800 }}>
-            {model.hazardLabel}
-          </div>
-        </div>
-      </div>
-
-      {model.summary && (
-        <div style={{ ...popupValueStyle(), marginBottom: 12 }}>
-          {model.summary}
-        </div>
-      )}
-
-      {primaryFields.length > 0 && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: secondaryFields.length > 0 ? 10 : 0 }}>
-          {primaryFields.map(field => (
-            <div key={field.label}>
-              <div style={popupLabelStyle()}>{field.label}</div>
-              <div style={{ ...popupValueStyle(field.emphasis), color: field.accent ?? '#0f172a' }}>
-                {field.value}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {secondaryFields.length > 0 && (
-        <div style={{ display: 'grid', gap: 10 }}>
-          {secondaryFields.map(field => (
-            <div key={field.label}>
-              <div style={popupLabelStyle()}>{field.label}</div>
-              <div style={{ ...popupValueStyle(field.emphasis), color: field.accent ?? '#0f172a' }}>
-                {field.value}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {model.link && (
-        <a
-          href={model.link.href}
-          target="_blank"
-          rel="noreferrer"
-          style={{
-            fontSize: 12,
-            color: '#2563eb',
-            fontWeight: 700,
-            textDecoration: 'none',
-            marginTop: 12,
-            display: 'inline-block',
-          }}
-        >
-          {model.link.label}
-        </a>
-      )}
     </div>
   );
 }
