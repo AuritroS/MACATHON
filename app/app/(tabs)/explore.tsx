@@ -70,6 +70,17 @@ const LAYER_CONFIGS: LayerConfig[] = [
   { id: "eonet", label: "Natural Events", color: "#0ea5e9" },
 ];
 
+const HAZARD_ICON_MAP: Record<string, keyof typeof Ionicons.glyphMap> = {
+  earthquake: "pulse",
+  tsunami: "water",
+  flood: "water",
+  storm: "thunderstorm",
+  wildfire: "flame",
+  volcano: "radio-button-on",
+  drought: "sunny",
+  unknown: "alert-circle",
+};
+
 function makeGeodesicCircle(
   lng: number,
   lat: number,
@@ -1436,6 +1447,59 @@ export default function DashboardScreen() {
                 </MapboxGL.ShapeSource>
               )}
 
+              {/* ── Hazard icon overlays ─────────────────────────────── */}
+              {eqData && eqVisible && eqData.features.map((feature, i) => {
+                const coords = (feature.geometry as GeoJSON.Point).coordinates;
+                return (
+                  <MapboxGL.MarkerView
+                    key={`eq-icon-${i}`}
+                    coordinate={[coords[0], coords[1]]}
+                  >
+                    <View pointerEvents="none" style={styles.hazardIconWrap}>
+                      <Ionicons name="pulse" size={10} color="#fff" />
+                    </View>
+                  </MapboxGL.MarkerView>
+                );
+              })}
+
+              {gdacsData && gdacsVisible && mapZoom >= MIN_ZOOM_GDACS && gdacsData.features.map((feature, i) => {
+                const coords = (feature.geometry as GeoJSON.Point).coordinates;
+                const kind = (feature.properties as GdacsProperties)?.hazardKind ?? "unknown";
+                return (
+                  <MapboxGL.MarkerView
+                    key={`gdacs-icon-${i}`}
+                    coordinate={[coords[0], coords[1]]}
+                  >
+                    <View pointerEvents="none" style={styles.hazardIconWrap}>
+                      <Ionicons
+                        name={HAZARD_ICON_MAP[kind] ?? "alert-circle"}
+                        size={9}
+                        color="#fff"
+                      />
+                    </View>
+                  </MapboxGL.MarkerView>
+                );
+              })}
+
+              {eonetPointData && eonetVisible && mapZoom >= MIN_ZOOM_EONET_POINTS && eonetPointData.features.map((feature, i) => {
+                const coords = (feature.geometry as GeoJSON.Point).coordinates;
+                const kind = (feature.properties as EonetProperties)?.hazardKind ?? "unknown";
+                return (
+                  <MapboxGL.MarkerView
+                    key={`eonet-icon-${i}`}
+                    coordinate={[coords[0], coords[1]]}
+                  >
+                    <View pointerEvents="none" style={styles.hazardIconWrap}>
+                      <Ionicons
+                        name={HAZARD_ICON_MAP[kind] ?? "alert-circle"}
+                        size={9}
+                        color="#fff"
+                      />
+                    </View>
+                  </MapboxGL.MarkerView>
+                );
+              })}
+
               {/* ── Emergency packet markers (unchanged) ────────────── */}
               {packetsWithCoords.map((packet) => (
                 <MapboxGL.MarkerView
@@ -1733,6 +1797,10 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.45,
     shadowRadius: 4,
     elevation: 5,
+  },
+  hazardIconWrap: {
+    alignItems: "center",
+    justifyContent: "center",
   },
   friendMarkerWrap: {
     position: "relative",
