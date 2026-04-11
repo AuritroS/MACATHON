@@ -39,11 +39,11 @@ const GDACS_URL =
 const FIRMS_SOURCE = "MODIS_NRT";
 const EONET_URL =
   "https://eonet.gsfc.nasa.gov/api/v3/events/geojson?status=open&limit=200";
-const MIN_ZOOM_EQ_RADII = 2;
+const MIN_ZOOM_EQ_RADII = 1.5;
 const MIN_ZOOM_GDACS = 1.5;
-const MIN_ZOOM_EONET_AREAS = 2.5;
-const MIN_ZOOM_EONET_POINTS = 3;
-const MIN_ZOOM_FIRMS = 3.5;
+const MIN_ZOOM_EONET_AREAS = 1.5;
+const MIN_ZOOM_EONET_POINTS = 1.5;
+const MIN_ZOOM_FIRMS = 1.5;
 const MAX_GDACS_EVENTS = 80;
 const MAX_EONET_EVENTS = 120;
 

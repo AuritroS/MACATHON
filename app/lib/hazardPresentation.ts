@@ -39,37 +39,21 @@ export function timeSince(dateStr: string | null): string {
   return `${Math.floor(hours / 24)}d ago`;
 }
 
+import { hazardColors, eqColors, statusColors } from "./tokens";
+
 export function statusColor(status: string): string {
-  if (status === "DANGER") return "#dc2626";
-  if (status === "SAFE") return "#16a34a";
-  return "#6b7280";
+  return statusColors[status as keyof typeof statusColors] ?? statusColors.UNKNOWN;
 }
 
+
 export function getHazardColor(kind: HazardKind): string {
-  switch (kind) {
-    case "earthquake":
-      return "#f59e0b";
-    case "tsunami":
-      return "#06b6d4";
-    case "flood":
-      return "#3b82f6";
-    case "storm":
-      return "#f97316";
-    case "wildfire":
-      return "#ef4444";
-    case "volcano":
-      return "#d946ef";
-    case "drought":
-      return "#ca8a04";
-    default:
-      return "#94a3b8";
-  }
+  return hazardColors[kind] ?? hazardColors.unknown;
 }
 
 export function getEqColor(mag: number): string {
-  if (mag >= 6) return "#ef4444";
-  if (mag >= 4) return "#f59e0b";
-  return "#facc15";
+  if (mag >= 6) return eqColors.high;
+  if (mag >= 4) return eqColors.medium;
+  return eqColors.low;
 }
 
 export function getGdacsSeverityRadius(alertLevel?: string): number {
