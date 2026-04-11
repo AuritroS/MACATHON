@@ -34,13 +34,13 @@ function buildOverviewModel(stats: { total: number; danger: number; safe: number
 function DetailSidebar({ model }: { model: HazardPopupModel }) {
   return (
     <aside className="surface-low ambient-shadow hidden w-[420px] shrink-0 flex-col lg:flex">
-      <div className="flex-1 overflow-y-auto p-8">
+      <div className="flex flex-1 flex-col justify-center overflow-y-auto p-8">
         <div className="mb-6 flex items-start justify-between gap-4">
           <div>
             <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.24em]" style={{ color: model.hazardAccent }}>
               {model.sourceLabel}
             </p>
-            <h1 className="font-headline text-4xl font-bold leading-none tracking-[-0.04em] text-[var(--on-surface)]">
+            <h1 className="font-headline text-3xl font-bold leading-tight tracking-[-0.04em] text-[var(--on-surface)]">
               {model.title}
             </h1>
             {model.sourceDetail ? (
@@ -50,7 +50,7 @@ function DetailSidebar({ model }: { model: HazardPopupModel }) {
             ) : null}
           </div>
           <span
-            className="rounded-full border px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em]"
+            className="shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em]"
             style={{
               color: model.hazardAccent,
               borderColor: `${model.hazardAccent}55`,
@@ -83,7 +83,7 @@ function DetailSidebar({ model }: { model: HazardPopupModel }) {
                 {field.label}
               </div>
               <div
-                className={field.emphasis ? 'font-headline text-2xl font-bold text-[var(--on-surface)]' : 'text-sm text-[rgb(246_246_252_/_0.82)]'}
+                className={field.emphasis ? 'font-headline text-base font-bold text-[var(--on-surface)]' : 'text-sm text-[rgb(246_246_252_/_0.82)]'}
                 style={field.accent ? { color: field.accent } : undefined}
               >
                 {field.value}
@@ -102,9 +102,6 @@ function DetailSidebar({ model }: { model: HazardPopupModel }) {
             {model.link.label}
           </a>
         ) : null}
-      </div>
-      <div className="surface-container px-8 py-5 text-xs text-[var(--on-surface-variant)]">
-        Selection details are shown here instead of on-map popups.
       </div>
     </aside>
   );

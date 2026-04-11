@@ -25,6 +25,7 @@ import {
   getHazardKindFromEonetCategory,
   getHazardKindFromGdacsEventType,
   statusColor,
+  timeSince,
   type HazardKind,
   type SelectionDetailModel,
 } from "@/lib/hazardPresentation";
@@ -172,7 +173,9 @@ interface EonetProperties {
   sourceLabel?: string;
 }
 
-function normalizeEonetFeature(feature: GeoJSON.Feature): GeoJSON.Feature | null {
+function normalizeEonetFeature(
+  feature: GeoJSON.Feature,
+): GeoJSON.Feature | null {
   const geometryType = feature.geometry?.type;
   if (
     geometryType !== "Point" &&
@@ -270,7 +273,9 @@ function parseFirmsCsv(csvText: string): GeoJSON.FeatureCollection {
       );
       const latitude = Number.parseFloat(row.latitude);
       const longitude = Number.parseFloat(row.longitude);
-      const brightness = Number.parseFloat(row.brightness ?? row.bright_ti4 ?? "0");
+      const brightness = Number.parseFloat(
+        row.brightness ?? row.bright_ti4 ?? "0",
+      );
       const confidence = Number.parseFloat(row.confidence ?? "0");
       const frp = Number.parseFloat(row.frp ?? "0");
 
@@ -301,9 +306,8 @@ function parseFirmsCsv(csvText: string): GeoJSON.FeatureCollection {
       };
     })
     .filter(
-      (
-        feature,
-      ): feature is GeoJSON.Feature<GeoJSON.Point, FireProperties> => feature != null,
+      (feature): feature is GeoJSON.Feature<GeoJSON.Point, FireProperties> =>
+        feature != null,
     )
     .sort((a, b) => {
       const frpDelta = (b.properties?.frp ?? 0) - (a.properties?.frp ?? 0);
@@ -404,14 +408,15 @@ function DetailSheet({
       </View>
 
       {model.link ? (
-        <TouchableOpacity onPress={() => void Linking.openURL(model.link!.href)}>
+        <TouchableOpacity
+          onPress={() => void Linking.openURL(model.link!.href)}
+        >
           <Text style={styles.detailLink}>{model.link.label}</Text>
         </TouchableOpacity>
       ) : null}
     </View>
   );
 }
-
 
 export default function DashboardScreen() {
   const [packets, setPackets] = useState<EmergencyPacket[]>([]);
@@ -420,6 +425,7 @@ export default function DashboardScreen() {
   const [selected, setSelected] = useState<EmergencyPacket | null>(null);
   const cameraRef = useRef<MapboxGL.Camera>(null);
   const detailAnim = useRef(new Animated.Value(0)).current;
+  const closingRef = useRef(false);
 
   // ── Earthquake data ───────────────────────────────────────────────────
   const [eqData, setEqData] = useState<GeoJSON.FeatureCollection | null>(null);
@@ -429,8 +435,9 @@ export default function DashboardScreen() {
   const gdacsGeometryCacheRef = useRef<
     Record<string, GeoJSON.FeatureCollection | null>
   >({});
-  const [gdacsData, setGdacsData] =
-    useState<GeoJSON.FeatureCollection | null>(null);
+  const [gdacsData, setGdacsData] = useState<GeoJSON.FeatureCollection | null>(
+    null,
+  );
   const [gdacsSelected, setGdacsSelected] = useState<GdacsProperties | null>(
     null,
   );
@@ -440,8 +447,9 @@ export default function DashboardScreen() {
   const [gdacsGeometryColor, setGdacsGeometryColor] = useState<string | null>(
     null,
   );
-  const [fireData, setFireData] =
-    useState<GeoJSON.FeatureCollection | null>(null);
+  const [fireData, setFireData] = useState<GeoJSON.FeatureCollection | null>(
+    null,
+  );
   const [fireSelected, setFireSelected] = useState<FireProperties | null>(null);
   const [eonetPointData, setEonetPointData] =
     useState<GeoJSON.FeatureCollection | null>(null);
@@ -461,6 +469,7 @@ export default function DashboardScreen() {
   const trayAnim = useRef(new Animated.Value(0)).current;
 
   function openTray() {
+    clearDetailSelection();
     setTrayOpen(true);
     Animated.timing(trayAnim, {
       toValue: 1,
@@ -636,13 +645,17 @@ export default function DashboardScreen() {
 
         setEonetPointData({
           type: "FeatureCollection",
-          features: features.filter((feature) => feature.geometry?.type === "Point"),
+          features: features.filter(
+            (feature) => feature.geometry?.type === "Point",
+          ),
         });
         setEonetAreaData({
           type: "FeatureCollection",
           features: features.filter((feature) => {
             const geometryType = feature.geometry?.type;
-            return geometryType === "Polygon" || geometryType === "MultiPolygon";
+            return (
+              geometryType === "Polygon" || geometryType === "MultiPolygon"
+            );
           }),
         });
       } catch {
@@ -656,6 +669,8 @@ export default function DashboardScreen() {
   }, []);
 
   const showDetail = useCallback(() => {
+    closingRef.current = false;
+    detailAnim.stopAnimation();
     Animated.spring(detailAnim, {
       toValue: 1,
       useNativeDriver: true,
@@ -665,11 +680,13 @@ export default function DashboardScreen() {
   }, [detailAnim]);
 
   const clearDetailSelection = useCallback(() => {
+    closingRef.current = true;
     Animated.timing(detailAnim, {
       toValue: 0,
       duration: 180,
       useNativeDriver: true,
     }).start(() => {
+      if (!closingRef.current) return;
       setSelected(null);
       setEqSelected(null);
       setGdacsSelected(null);
@@ -680,6 +697,7 @@ export default function DashboardScreen() {
 
   const selectEarthquake = useCallback(
     (props: EqProperties) => {
+      closeTray();
       setSelected(null);
       setGdacsSelected(null);
       setFireSelected(null);
@@ -692,6 +710,7 @@ export default function DashboardScreen() {
 
   const selectGdacsEvent = useCallback(
     (event: GdacsProperties) => {
+      closeTray();
       setSelected(null);
       setEqSelected(null);
       setFireSelected(null);
@@ -704,6 +723,7 @@ export default function DashboardScreen() {
 
   const selectFire = useCallback(
     (fire: FireProperties) => {
+      closeTray();
       setSelected(null);
       setEqSelected(null);
       setGdacsSelected(null);
@@ -716,6 +736,7 @@ export default function DashboardScreen() {
 
   const selectEonetEvent = useCallback(
     (event: EonetProperties) => {
+      closeTray();
       setSelected(null);
       setEqSelected(null);
       setGdacsSelected(null);
@@ -801,6 +822,7 @@ export default function DashboardScreen() {
 
   const selectPacket = useCallback(
     (packet: EmergencyPacket) => {
+      closeTray();
       setEqSelected(null);
       setGdacsSelected(null);
       setFireSelected(null);
@@ -966,7 +988,10 @@ export default function DashboardScreen() {
             )}
 
             {gdacsGeometryData && gdacsVisible && (
-              <MapboxGL.ShapeSource id="gdacs-geometry" shape={gdacsGeometryData}>
+              <MapboxGL.ShapeSource
+                id="gdacs-geometry"
+                shape={gdacsGeometryData}
+              >
                 <MapboxGL.FillLayer
                   id="gdacs-geometry-fill"
                   style={{
@@ -994,19 +1019,24 @@ export default function DashboardScreen() {
                   const feature = e.features[0];
                   if (!feature) return;
 
-                  const clickedProperties = feature.properties as GdacsProperties;
-                  const matchingFeature = gdacsData.features.find((candidate) => {
-                    const candidateProps = candidate.properties as
-                      | GdacsProperties
-                      | undefined;
-                    return (
-                      candidateProps?.eventid === clickedProperties.eventid &&
-                      candidateProps?.episodeid === clickedProperties.episodeid
-                    );
-                  });
+                  const clickedProperties =
+                    feature.properties as GdacsProperties;
+                  const matchingFeature = gdacsData.features.find(
+                    (candidate) => {
+                      const candidateProps = candidate.properties as
+                        | GdacsProperties
+                        | undefined;
+                      return (
+                        candidateProps?.eventid === clickedProperties.eventid &&
+                        candidateProps?.episodeid ===
+                          clickedProperties.episodeid
+                      );
+                    },
+                  );
                   const properties =
-                    (matchingFeature?.properties as GdacsProperties | undefined) ??
-                    clickedProperties;
+                    (matchingFeature?.properties as
+                      | GdacsProperties
+                      | undefined) ?? clickedProperties;
                   const hazardColor = getHazardColor(
                     getHazardKindFromGdacsEventType(properties.eventtype),
                   );
@@ -1143,79 +1173,79 @@ export default function DashboardScreen() {
             {eonetAreaData &&
               eonetVisible &&
               mapZoom >= MIN_ZOOM_EONET_AREAS && (
-              <MapboxGL.ShapeSource id="eonet-areas" shape={eonetAreaData}>
-                <MapboxGL.FillLayer
-                  id="eonet-events-areas"
-                  style={{
-                    fillColor: [
-                      "match",
-                      ["get", "hazardKind"],
-                      "storm",
-                      getHazardColor("storm"),
-                      "flood",
-                      getHazardColor("flood"),
-                      "volcano",
-                      getHazardColor("volcano"),
-                      "drought",
-                      getHazardColor("drought"),
-                      getHazardColor("unknown"),
-                    ] as any,
-                    fillOpacity: 0.11,
-                    fillOutlineColor: [
-                      "match",
-                      ["get", "hazardKind"],
-                      "storm",
-                      getHazardColor("storm"),
-                      "flood",
-                      getHazardColor("flood"),
-                      "volcano",
-                      getHazardColor("volcano"),
-                      "drought",
-                      getHazardColor("drought"),
-                      getHazardColor("unknown"),
-                    ] as any,
-                  }}
-                />
-              </MapboxGL.ShapeSource>
-            )}
+                <MapboxGL.ShapeSource id="eonet-areas" shape={eonetAreaData}>
+                  <MapboxGL.FillLayer
+                    id="eonet-events-areas"
+                    style={{
+                      fillColor: [
+                        "match",
+                        ["get", "hazardKind"],
+                        "storm",
+                        getHazardColor("storm"),
+                        "flood",
+                        getHazardColor("flood"),
+                        "volcano",
+                        getHazardColor("volcano"),
+                        "drought",
+                        getHazardColor("drought"),
+                        getHazardColor("unknown"),
+                      ] as any,
+                      fillOpacity: 0.11,
+                      fillOutlineColor: [
+                        "match",
+                        ["get", "hazardKind"],
+                        "storm",
+                        getHazardColor("storm"),
+                        "flood",
+                        getHazardColor("flood"),
+                        "volcano",
+                        getHazardColor("volcano"),
+                        "drought",
+                        getHazardColor("drought"),
+                        getHazardColor("unknown"),
+                      ] as any,
+                    }}
+                  />
+                </MapboxGL.ShapeSource>
+              )}
 
             {eonetPointData &&
               eonetVisible &&
               mapZoom >= MIN_ZOOM_EONET_POINTS && (
-              <MapboxGL.ShapeSource
-                id="eonet-points"
-                shape={eonetPointData}
-                hitbox={{ width: 22, height: 22 }}
-                onPress={(e) => {
-                  const feature = e.features[0];
-                  if (!feature) return;
-                  selectEonetEvent(feature.properties as EonetProperties);
-                }}
-              >
-                <MapboxGL.CircleLayer
-                  id="eonet-events-points"
-                  style={{
-                    circleRadius: 5,
-                    circleColor: [
-                      "match",
-                      ["get", "hazardKind"],
-                      "storm",
-                      getHazardColor("storm"),
-                      "flood",
-                      getHazardColor("flood"),
-                      "volcano",
-                      getHazardColor("volcano"),
-                      "drought",
-                      getHazardColor("drought"),
-                      getHazardColor("unknown"),
-                    ] as any,
-                    circleOpacity: 0.68,
-                    circleStrokeWidth: 1.2,
-                    circleStrokeColor: "rgba(15,23,42,0.7)",
+                <MapboxGL.ShapeSource
+                  id="eonet-points"
+                  shape={eonetPointData}
+                  hitbox={{ width: 22, height: 22 }}
+                  onPress={(e) => {
+                    const feature = e.features[0];
+                    if (!feature) return;
+                    selectEonetEvent(feature.properties as EonetProperties);
                   }}
-                />
-              </MapboxGL.ShapeSource>
-            )}
+                >
+                  <MapboxGL.CircleLayer
+                    id="eonet-events-points"
+                    style={{
+                      circleRadius: 5,
+                      circleColor: [
+                        "match",
+                        ["get", "hazardKind"],
+                        "storm",
+                        getHazardColor("storm"),
+                        "flood",
+                        getHazardColor("flood"),
+                        "volcano",
+                        getHazardColor("volcano"),
+                        "drought",
+                        getHazardColor("drought"),
+                        getHazardColor("unknown"),
+                      ] as any,
+                      circleOpacity: 0.68,
+                      circleStrokeWidth: 1.2,
+                      circleStrokeColor: "rgba(15,23,42,0.7)",
+                    }}
+                  />
+                </MapboxGL.ShapeSource>
+              )}
 
             {/* ── Earthquake epicenter dots ────────────────────────── */}
             {eqData && eqVisible && (
@@ -1295,15 +1325,8 @@ export default function DashboardScreen() {
             <View style={styles.noGpsBadge}>
               <Text style={styles.noGpsText}>+{noGpsCount} no GPS</Text>
             </View>
-          )}
-
-          <SafeAreaView edges={["top"]} style={styles.mapTopSafe}>
-            <View style={styles.mapStatusPill}>
-              <Text style={styles.mapStatusLabel}>Live map</Text>
-              <Text style={styles.mapStatusValue}>{packets.length} reports</Text>
-            </View>
-          </SafeAreaView>
-
+              )} 
+              
           {/* ── Layer tray button (right stack) ──────────────────────── */}
           <TouchableOpacity
             style={[styles.trayBtn, trayOpen && styles.trayBtnOpen]}
@@ -1341,7 +1364,7 @@ export default function DashboardScreen() {
                     <View
                       style={[
                         styles.trayRowDot,
-                        { backgroundColor: on ? layer.color : "#334155" },
+                        { backgroundColor: on ? "#94a3b8" : "#334155" },
                       ]}
                     />
                     <Text
@@ -1357,8 +1380,8 @@ export default function DashboardScreen() {
                       style={[
                         styles.trayPill,
                         on && {
-                          backgroundColor: layer.color + "33",
-                          borderColor: layer.color,
+                          backgroundColor: "rgba(100,116,139,0.20)",
+                          borderColor: "#64748b",
                         },
                       ]}
                     >
@@ -1366,7 +1389,7 @@ export default function DashboardScreen() {
                         style={[
                           styles.trayPillKnob,
                           on && {
-                            backgroundColor: layer.color,
+                            backgroundColor: "#94a3b8",
                             marginLeft: "auto",
                           },
                         ]}
@@ -1399,7 +1422,10 @@ export default function DashboardScreen() {
                 { transform: [{ translateY: detailTranslateY }] },
               ]}
             >
-              <DetailSheet model={activeDetailModel} onClose={clearDetailSelection} />
+              <DetailSheet
+                model={activeDetailModel}
+                onClose={clearDetailSelection}
+              />
             </Animated.View>
           )}
         </View>
@@ -1434,7 +1460,7 @@ const styles = StyleSheet.create({
   },
   mapStatusLabel: {
     color: "#64748b",
-    fontSize: 10,
+    fontSize: 9,
     fontWeight: "700",
     textTransform: "uppercase",
     letterSpacing: 0.8,
@@ -1442,7 +1468,7 @@ const styles = StyleSheet.create({
   },
   mapStatusValue: {
     color: "#f6f6fc",
-    fontSize: 13,
+    fontSize: 11,
     fontWeight: "700",
   },
 
@@ -1456,13 +1482,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
-  noGpsText: { color: "#94a3b8", fontSize: 12 },
+  noGpsText: { color: "#94a3b8", fontSize: 10 },
 
   // ── Layer tray ──────────────────────────────────────────────────────────
   trayBtn: {
     position: "absolute",
     right: 14,
-    bottom: 286,
+    bottom: 152,
     width: 42,
     height: 42,
     borderRadius: 12,
@@ -1478,14 +1504,14 @@ const styles = StyleSheet.create({
   },
   trayBtnIcon: { fontSize: 16, color: "#64748b" },
   trayBtnIconOpen: { color: "#60a5fa" },
-  trayBtnLabel: { fontSize: 13, fontWeight: "600", color: "#64748b" },
+  trayBtnLabel: { fontSize: 11, fontWeight: "600", color: "#64748b" },
   trayBtnLabelOpen: { color: "#93c5fd" },
 
   trayPanel: {
     position: "absolute",
     right: 14,
-    bottom: 336,
-    width: 220,
+    bottom: 204,
+    width: 180,
     backgroundColor: "rgba(17,19,24,0.96)",
     borderRadius: 18,
     borderWidth: 1,
@@ -1500,7 +1526,7 @@ const styles = StyleSheet.create({
   },
   trayPanelTitle: {
     color: "#64748b",
-    fontSize: 10,
+    fontSize: 9,
     fontWeight: "700",
     letterSpacing: 1,
     paddingHorizontal: 12,
@@ -1513,13 +1539,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
-  trayRowDot: { width: 9, height: 9, borderRadius: 5 },
-  trayRowLabel: { flex: 1, color: "#e2e8f0", fontSize: 14, fontWeight: "500" },
+  trayRowDot: { width: 5, height: 5, borderRadius: 5 },
+  trayRowLabel: { flex: 1, color: "#e2e8f0", fontSize: 10, fontWeight: "500" },
   trayRowLabelOff: { color: "#475569" },
 
   trayPill: {
-    width: 36,
-    height: 20,
+    width: 30,
+    height: 15,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: "#334155",
@@ -1529,8 +1555,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 3,
   },
   trayPillKnob: {
-    width: 14,
-    height: 14,
+    width: 10,
+    height: 10,
     borderRadius: 7,
     backgroundColor: "#334155",
   },
@@ -1538,8 +1564,8 @@ const styles = StyleSheet.create({
   // ── Locate button ────────────────────────────────────────────────────────
   locateBtn: {
     position: "absolute",
-    right: 12,
-    bottom: 236,
+    right: 14,
+    bottom: 100,
     width: 42,
     height: 42,
     borderRadius: 12,
@@ -1572,7 +1598,7 @@ const styles = StyleSheet.create({
     borderWidth: 3,
     borderColor: "#f8fafc",
   },
-  pinIcon: { color: "#fff", fontSize: 16, fontWeight: "800" },
+  pinIcon: { color: "#fff", fontSize: 13, fontWeight: "800" },
 
   // ── Detail cards ─────────────────────────────────────────────────────────
   cardWrapper: {
@@ -1585,129 +1611,139 @@ const styles = StyleSheet.create({
   },
   detailCard: {
     backgroundColor: "rgba(17,19,24,0.96)",
-    borderRadius: 30,
-    padding: 22,
+    borderRadius: 20,
+    padding: 14,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: -8 },
+    shadowOffset: { width: 0, height: -6 },
     shadowOpacity: 0.35,
-    shadowRadius: 24,
+    shadowRadius: 16,
     elevation: 10,
   },
   detailHeader: {
     flexDirection: "row",
     alignItems: "flex-start",
     justifyContent: "space-between",
-    marginBottom: 14,
+    marginBottom: 8,
   },
-  detailTitleBlock: { flex: 1, gap: 6 },
+  detailTitleBlock: { flex: 1, gap: 2 },
+  // tier-3 metadata — barely visible
   detailEyebrow: {
-    fontSize: 10,
+    fontSize: 8,
     fontWeight: "700",
-    letterSpacing: 0.8,
+    letterSpacing: 0.7,
+    textTransform: "uppercase",
   },
   detailSourceDetail: {
-    color: "#64748b",
-    fontSize: 11,
+    color: "#475569",
+    fontSize: 8,
     fontWeight: "600",
     textTransform: "uppercase",
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
   },
   detailTitleRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 8,
     flex: 1,
   },
+  // tier-1 — primary info, clear and bold
   detailName: {
     color: "#f1f5f9",
-    fontSize: 17,
+    fontSize: 15,
     fontWeight: "700",
     flexShrink: 1,
+    lineHeight: 18,
   },
-  closeBtn: { color: "#475569", fontSize: 18, paddingLeft: 12 },
-  badge: { borderRadius: 6, paddingHorizontal: 9, paddingVertical: 3 },
-  badgeText: { color: "#fff", fontWeight: "700", fontSize: 12 },
+  closeBtn: { color: "#475569", fontSize: 14, paddingLeft: 10 },
+  badge: { borderRadius: 5, paddingHorizontal: 7, paddingVertical: 2 },
+  badgeText: { color: "#fff", fontWeight: "700", fontSize: 9 },
   detailBadgeRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    marginBottom: 12,
+    gap: 6,
+    marginBottom: 6,
   },
   softBadge: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
+    gap: 5,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
     borderRadius: 999,
     borderWidth: 1,
   },
-  softBadgeDot: { width: 8, height: 8, borderRadius: 4 },
-  softBadgeText: { fontSize: 12, fontWeight: "700" },
+  softBadgeDot: { width: 6, height: 6, borderRadius: 3 },
+  // tier-2 — hazard label pill
+  softBadgeText: { fontSize: 8, fontWeight: "600" },
+  // tier-2 — body summary, readable but subordinate
   detailSummary: {
-    color: "#cbd5e1",
-    fontSize: 14,
-    lineHeight: 22,
-    marginBottom: 14,
+    color: "#64748b",
+    fontSize: 10,
+    lineHeight: 16,
+    marginBottom: 6,
   },
   severityBadge: {
     marginLeft: "auto",
-    paddingHorizontal: 10,
-    paddingVertical: 7,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
     borderRadius: 999,
-    backgroundColor: "rgba(148,163,184,0.12)",
+    backgroundColor: "rgba(148,163,184,0.10)",
     borderWidth: 1,
-    borderColor: "rgba(148,163,184,0.22)",
+    borderColor: "rgba(148,163,184,0.18)",
   },
   severityLabel: {
-    color: "#64748b",
-    fontSize: 9,
+    color: "#475569",
+    fontSize: 8,
     fontWeight: "700",
-    letterSpacing: 0.6,
+    letterSpacing: 0.5,
     textTransform: "uppercase",
   },
-  severityValue: { color: "#e2e8f0", fontSize: 12, fontWeight: "800" },
+  severityValue: { color: "#e2e8f0", fontSize: 10, fontWeight: "800" },
   detailGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 12,
-    marginBottom: 8,
+    gap: 6,
+    marginBottom: 4,
   },
   detailFieldCard: {
     width: "47%",
-    minHeight: 76,
-    borderRadius: 18,
-    paddingHorizontal: 14,
-    paddingVertical: 13,
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
     backgroundColor: "rgba(255,255,255,0.03)",
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.05)",
   },
-  detailItem: { minWidth: "45%", gap: 2 },
-  detailItemWide: { width: "100%", gap: 2 },
+  detailItem: { minWidth: "45%", gap: 1 },
+  detailItemWide: { width: "100%", gap: 1 },
+  // tier-3 — field labels, very muted
   detailLabel: {
+    color: "#334155",
+    fontSize: 8,
+    fontWeight: "700",
+    letterSpacing: 0.4,
+    textTransform: "uppercase",
+    marginBottom: 2,
+  },
+  // tier-2 — regular field values
+  detailValue: { color: "#94a3b8", fontSize: 11, lineHeight: 15 },
+  // tier-1 — emphasized field values (magnitude, status)
+  detailValueHero: { color: "#f1f5f9", fontSize: 12, fontWeight: "600" },
+  detailValueStrong: { color: "#cbd5e1", fontSize: 10, fontWeight: "600" },
+  detailNote: {
     color: "#475569",
     fontSize: 10,
-    fontWeight: "700",
-    letterSpacing: 0.5,
-  },
-  detailValue: { color: "#cbd5e1", fontSize: 14 },
-  detailValueHero: { color: "#f1f5f9", fontSize: 18, fontWeight: "700" },
-  detailValueStrong: { color: "#f1f5f9", fontSize: 14, fontWeight: "700" },
-  detailNote: {
-    color: "#64748b",
-    fontSize: 13,
     fontStyle: "italic",
-    marginTop: 6,
+    marginTop: 4,
   },
-  detailRelayed: { color: "#475569", fontSize: 12, marginTop: 4 },
+  detailRelayed: { color: "#334155", fontSize: 9, marginTop: 3 },
   detailLink: {
-    marginTop: 8,
+    marginTop: 6,
     color: "#60a5fa",
-    fontSize: 12,
+    fontSize: 9,
     fontWeight: "700",
     textTransform: "uppercase",
-    letterSpacing: 0.6,
+    letterSpacing: 0.5,
   },
 
   // ── List view ─────────────────────────────────────────────────────────────
@@ -1724,8 +1760,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 8,
   },
-  cardName: { color: "#f1f5f9", fontSize: 15, fontWeight: "600", flex: 1 },
+  cardName: { color: "#f1f5f9", fontSize: 13, fontWeight: "600", flex: 1 },
   cardMeta: { flexDirection: "row", gap: 12 },
-  meta: { color: "#64748b", fontSize: 13 },
-  empty: { color: "#475569", fontSize: 15, textAlign: "center", marginTop: 60 },
+  meta: { color: "#64748b", fontSize: 11 },
+  empty: { color: "#475569", fontSize: 13, textAlign: "center", marginTop: 60 },
 });

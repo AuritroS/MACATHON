@@ -27,7 +27,7 @@ export interface SelectionDetailModel {
   link?: { label: string; href: string };
 }
 
-function timeSince(dateStr: string | null): string {
+export function timeSince(dateStr: string | null): string {
   if (!dateStr) return "—";
   const diff = Date.now() - new Date(dateStr).getTime();
   const secs = Math.floor(diff / 1000);

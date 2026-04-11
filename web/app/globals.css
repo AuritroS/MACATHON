@@ -89,7 +89,7 @@ select {
 
 .map-stage-gradient {
   background:
-    radial-gradient(circle at center, rgb(12 14 18 / 0.04) 0%, rgb(12 14 18 / 0.32) 72%, rgb(12 14 18 / 0.58) 100%);
+    radial-gradient(circle at center, rgb(12 14 18 / 0.00) 0%, rgb(12 14 18 / 0.14) 72%, rgb(12 14 18 / 0.30) 100%);
 }
 
 .ambient-shadow {

@@ -1,9 +1,15 @@
-'use client';
+"use client";
 
-import { useRef, useEffect, useCallback, useState } from 'react';
-import Map, { Marker, NavigationControl, MapRef, Source, Layer } from 'react-map-gl/mapbox';
-import type * as GeoJSON from 'geojson';
-import { EmergencyPacket, statusColor } from '@/lib/types';
+import { useRef, useEffect, useCallback, useState } from "react";
+import Map, {
+  Marker,
+  NavigationControl,
+  MapRef,
+  Source,
+  Layer,
+} from "react-map-gl/mapbox";
+import type * as GeoJSON from "geojson";
+import { EmergencyPacket, statusColor } from "@/lib/types";
 import {
   type HazardKind,
   type HazardPopupModel,
@@ -14,13 +20,15 @@ import {
   getHazardColor,
   getHazardKindFromEonetCategory,
   getHazardKindFromGdacsEventType,
-} from '@/lib/hazardPresentation';
+} from "@/lib/hazardPresentation";
 
 const USGS_URL =
-  'https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=now-24hours&minmagnitude=2.5';
-const GDACS_URL = 'https://www.gdacs.org/gdacsapi/api/Events/geteventlist/EVENTS4APP';
-const FIRMS_SOURCE = 'MODIS_NRT';
-const EONET_URL = 'https://eonet.gsfc.nasa.gov/api/v3/events/geojson?status=open&limit=200';
+  "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=now-24hours&minmagnitude=2.5";
+const GDACS_URL =
+  "https://www.gdacs.org/gdacsapi/api/Events/geteventlist/EVENTS4APP";
+const FIRMS_SOURCE = "MODIS_NRT";
+const EONET_URL =
+  "https://eonet.gsfc.nasa.gov/api/v3/events/geojson?status=open&limit=200";
 const MIN_ZOOM_EQ_RADII = 1.5;
 const MIN_ZOOM_GDACS = 1.5;
 const MIN_ZOOM_EONET_AREAS = 2;
@@ -60,7 +68,6 @@ interface GdacsProperties {
   hazardKind?: HazardKind;
 }
 
-
 interface FireProperties {
   latitude: number;
   longitude: number;
@@ -71,9 +78,8 @@ interface FireProperties {
   acq_time: string;
   satellite?: string;
   daynight?: string;
-  hazardKind: 'wildfire';
+  hazardKind: "wildfire";
 }
-
 
 interface EonetCategory {
   id?: string;
@@ -98,7 +104,6 @@ interface EonetProperties {
   categoryLabel?: string;
   sourceLabel?: string;
 }
-
 
 interface Props {
   packets: EmergencyPacket[];
@@ -128,7 +133,7 @@ function makeGeodesicCircle(
     const bearing = (i / steps) * 2 * Math.PI;
     const lat2 = Math.asin(
       Math.sin(lat1) * Math.cos(d) +
-      Math.cos(lat1) * Math.sin(d) * Math.cos(bearing),
+        Math.cos(lat1) * Math.sin(d) * Math.cos(bearing),
     );
     const lon2 =
       lon1 +
@@ -139,25 +144,33 @@ function makeGeodesicCircle(
     coords.push([(lon2 * 180) / Math.PI, (lat2 * 180) / Math.PI]);
   }
 
-  return { type: 'Polygon', coordinates: [coords] };
+  return { type: "Polygon", coordinates: [coords] };
 }
 
-function normalizeEonetFeature(feature: GeoJSON.Feature): GeoJSON.Feature | null {
+function normalizeEonetFeature(
+  feature: GeoJSON.Feature,
+): GeoJSON.Feature | null {
   const geometryType = feature.geometry?.type;
-  if (geometryType !== 'Point' && geometryType !== 'Polygon' && geometryType !== 'MultiPolygon') {
+  if (
+    geometryType !== "Point" &&
+    geometryType !== "Polygon" &&
+    geometryType !== "MultiPolygon"
+  ) {
     return null;
   }
 
-  const props = feature.properties as {
-    categories?: EonetCategory[];
-    sources?: EonetSource[];
-    geometryDate?: string;
-    [key: string]: unknown;
-  } | undefined;
+  const props = feature.properties as
+    | {
+        categories?: EonetCategory[];
+        sources?: EonetSource[];
+        geometryDate?: string;
+        [key: string]: unknown;
+      }
+    | undefined;
   const primaryCategory = props?.categories?.[0];
   const categoryId = primaryCategory?.id;
 
-  if (categoryId === 'wildfires' || categoryId === 'earthquakes') {
+  if (categoryId === "wildfires" || categoryId === "earthquakes") {
     return null;
   }
 
@@ -166,15 +179,15 @@ function normalizeEonetFeature(feature: GeoJSON.Feature): GeoJSON.Feature | null
     properties: {
       ...feature.properties,
       hazardKind: getHazardKindFromEonetCategory(categoryId),
-      categoryLabel: primaryCategory?.title ?? 'Natural Event',
-      sourceLabel: props?.sources?.[0]?.id ?? 'NASA EONET',
+      categoryLabel: primaryCategory?.title ?? "Natural Event",
+      sourceLabel: props?.sources?.[0]?.id ?? "NASA EONET",
     },
   };
 }
 
 function parseCsvLine(line: string): string[] {
   const result: string[] = [];
-  let current = '';
+  let current = "";
   let inQuotes = false;
 
   for (let i = 0; i < line.length; i++) {
@@ -190,9 +203,9 @@ function parseCsvLine(line: string): string[] {
       continue;
     }
 
-    if (char === ',' && !inQuotes) {
+    if (char === "," && !inQuotes) {
       result.push(current);
-      current = '';
+      current = "";
       continue;
     }
 
@@ -206,20 +219,24 @@ function parseCsvLine(line: string): string[] {
 function parseFirmsCsv(csvText: string): GeoJSON.FeatureCollection {
   const lines = csvText.trim().split(/\r?\n/);
   if (lines.length < 2) {
-    return { type: 'FeatureCollection', features: [] };
+    return { type: "FeatureCollection", features: [] };
   }
 
   const headers = parseCsvLine(lines[0]);
   const features = lines
     .slice(1)
-    .map(line => {
+    .map((line) => {
       const cols = parseCsvLine(line);
-      const row = Object.fromEntries(headers.map((header, idx) => [header, cols[idx] ?? '']));
+      const row = Object.fromEntries(
+        headers.map((header, idx) => [header, cols[idx] ?? ""]),
+      );
       const latitude = Number.parseFloat(row.latitude);
       const longitude = Number.parseFloat(row.longitude);
-      const brightness = Number.parseFloat(row.brightness ?? row.bright_ti4 ?? '0');
-      const confidence = Number.parseFloat(row.confidence ?? '0');
-      const frp = Number.parseFloat(row.frp ?? '0');
+      const brightness = Number.parseFloat(
+        row.brightness ?? row.bright_ti4 ?? "0",
+      );
+      const confidence = Number.parseFloat(row.confidence ?? "0");
+      const frp = Number.parseFloat(row.frp ?? "0");
 
       if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
         return null;
@@ -231,20 +248,26 @@ function parseFirmsCsv(csvText: string): GeoJSON.FeatureCollection {
         brightness: Number.isFinite(brightness) ? brightness : 0,
         confidence: Number.isFinite(confidence) ? confidence : 0,
         frp: Number.isFinite(frp) ? frp : 0,
-        acq_date: row.acq_date ?? '',
-        acq_time: row.acq_time ?? '',
+        acq_date: row.acq_date ?? "",
+        acq_time: row.acq_time ?? "",
         satellite: row.satellite,
         daynight: row.daynight,
-        hazardKind: 'wildfire',
+        hazardKind: "wildfire",
       };
 
       return {
-        type: 'Feature' as const,
-        geometry: { type: 'Point' as const, coordinates: [longitude, latitude] },
+        type: "Feature" as const,
+        geometry: {
+          type: "Point" as const,
+          coordinates: [longitude, latitude],
+        },
         properties,
       };
     })
-    .filter((feature): feature is GeoJSON.Feature<GeoJSON.Point, FireProperties> => feature != null)
+    .filter(
+      (feature): feature is GeoJSON.Feature<GeoJSON.Point, FireProperties> =>
+        feature != null,
+    )
     .sort((a, b) => {
       const frpDelta = (b.properties?.frp ?? 0) - (a.properties?.frp ?? 0);
       if (frpDelta !== 0) return frpDelta;
@@ -252,41 +275,55 @@ function parseFirmsCsv(csvText: string): GeoJSON.FeatureCollection {
     })
     .slice(0, 2500);
 
-  return { type: 'FeatureCollection', features };
+  return { type: "FeatureCollection", features };
 }
 
-export default function DashboardMap({ packets, selected, onSelect, onHazardFocus }: Props) {
+export default function DashboardMap({
+  packets,
+  selected,
+  onSelect,
+  onHazardFocus,
+}: Props) {
   const mapRef = useRef<MapRef>(null);
-  const gdacsGeometryCacheRef = useRef<Record<string, GeoJSON.FeatureCollection | null>>({});
+  const gdacsGeometryCacheRef = useRef<
+    Record<string, GeoJSON.FeatureCollection | null>
+  >({});
 
   // ── Earthquake layer ────────────────────────────────────────────────────
   const [eqVisible, setEqVisible] = useState(true);
   const [eqData, setEqData] = useState<GeoJSON.FeatureCollection | null>(null);
-  const [eqRadiusData, setEqRadiusData] = useState<GeoJSON.FeatureCollection | null>(null);
+  const [eqRadiusData, setEqRadiusData] =
+    useState<GeoJSON.FeatureCollection | null>(null);
   const [fireVisible, setFireVisible] = useState(true);
   const [fireData, setFireData] = useState<GeoJSON.FeatureCollection>({
-    type: 'FeatureCollection',
+    type: "FeatureCollection",
     features: [],
   });
   const [eonetVisible, setEonetVisible] = useState(true);
-  const [eonetPointData, setEonetPointData] = useState<GeoJSON.FeatureCollection>({
-    type: 'FeatureCollection',
-    features: [],
-  });
-  const [eonetAreaData, setEonetAreaData] = useState<GeoJSON.FeatureCollection>({
-    type: 'FeatureCollection',
-    features: [],
-  });
+  const [eonetPointData, setEonetPointData] =
+    useState<GeoJSON.FeatureCollection>({
+      type: "FeatureCollection",
+      features: [],
+    });
+  const [eonetAreaData, setEonetAreaData] = useState<GeoJSON.FeatureCollection>(
+    {
+      type: "FeatureCollection",
+      features: [],
+    },
+  );
 
   // ── GDACS global disasters layer ────────────────────────────────────────
   const [gdacsVisible, setGdacsVisible] = useState(true);
   const [gdacsData, setGdacsData] = useState<GeoJSON.FeatureCollection>({
-    type: 'FeatureCollection',
+    type: "FeatureCollection",
     features: [],
   });
-  const [gdacsGeometryData, setGdacsGeometryData] = useState<GeoJSON.FeatureCollection | null>(null);
+  const [gdacsGeometryData, setGdacsGeometryData] =
+    useState<GeoJSON.FeatureCollection | null>(null);
   const [gdacsGeometryKey, setGdacsGeometryKey] = useState<string | null>(null);
-  const [gdacsGeometryColor, setGdacsGeometryColor] = useState<string | null>(null);
+  const [gdacsGeometryColor, setGdacsGeometryColor] = useState<string | null>(
+    null,
+  );
   const [legendOpen, setLegendOpen] = useState(true);
   const [mapZoom, setMapZoom] = useState(1.5);
 
@@ -313,14 +350,14 @@ export default function DashboardMap({ packets, selected, onSelect, onHazardFocu
           // Formula: radius_km = 10^(0.5 * mag)
           const radiusKm = Math.pow(10, 0.5 * mag);
           radii.push({
-            type: 'Feature',
+            type: "Feature",
             geometry: makeGeodesicCircle(coords[0], coords[1], radiusKm),
             properties: props,
           });
         }
 
-        setEqData({ type: 'FeatureCollection', features: points });
-        setEqRadiusData({ type: 'FeatureCollection', features: radii });
+        setEqData({ type: "FeatureCollection", features: points });
+        setEqRadiusData({ type: "FeatureCollection", features: radii });
       } catch {
         // Non-critical layer — swallow fetch errors silently
       }
@@ -338,21 +375,27 @@ export default function DashboardMap({ packets, selected, onSelect, onHazardFocu
         if (!res.ok) return;
 
         const json = await res.json();
-        const rawFeatures = Array.isArray(json.features) ? (json.features as GeoJSON.Feature[]) : [];
+        const rawFeatures = Array.isArray(json.features)
+          ? (json.features as GeoJSON.Feature[])
+          : [];
         const features = rawFeatures
           .map(normalizeEonetFeature)
           .filter((feature): feature is GeoJSON.Feature => feature != null)
           .slice(0, MAX_EONET_EVENTS);
 
         setEonetPointData({
-          type: 'FeatureCollection',
-          features: features.filter(feature => feature.geometry?.type === 'Point'),
+          type: "FeatureCollection",
+          features: features.filter(
+            (feature) => feature.geometry?.type === "Point",
+          ),
         });
         setEonetAreaData({
-          type: 'FeatureCollection',
-          features: features.filter(feature => {
+          type: "FeatureCollection",
+          features: features.filter((feature) => {
             const geometryType = feature.geometry?.type;
-            return geometryType === 'Polygon' || geometryType === 'MultiPolygon';
+            return (
+              geometryType === "Polygon" || geometryType === "MultiPolygon"
+            );
           }),
         });
       } catch {
@@ -369,7 +412,7 @@ export default function DashboardMap({ packets, selected, onSelect, onHazardFocu
     async function fetchFires() {
       const mapKey = process.env.NEXT_PUBLIC_FIRMS_MAP_KEY;
       if (!mapKey) {
-        setFireData({ type: 'FeatureCollection', features: [] });
+        setFireData({ type: "FeatureCollection", features: [] });
         return;
       }
 
@@ -398,15 +441,21 @@ export default function DashboardMap({ packets, selected, onSelect, onHazardFocu
         if (!res.ok) return;
 
         const json = await res.json();
-        const rawFeatures = Array.isArray(json.features) ? (json.features as GeoJSON.Feature[]) : [];
+        const rawFeatures = Array.isArray(json.features)
+          ? (json.features as GeoJSON.Feature[])
+          : [];
         const features = rawFeatures
-          .filter(feature => {
+          .filter((feature) => {
             const geometryType = feature.geometry?.type;
             const props = feature.properties as GdacsProperties | undefined;
-            return geometryType === 'Point' && props?.eventtype !== 'EQ' && props?.eventtype !== 'WF';
+            return (
+              geometryType === "Point" &&
+              props?.eventtype !== "EQ" &&
+              props?.eventtype !== "WF"
+            );
           })
           .slice(0, MAX_GDACS_EVENTS)
-          .map(feature => ({
+          .map((feature) => ({
             ...feature,
             properties: {
               ...feature.properties,
@@ -416,7 +465,7 @@ export default function DashboardMap({ packets, selected, onSelect, onHazardFocu
             },
           }));
 
-        setGdacsData({ type: 'FeatureCollection', features });
+        setGdacsData({ type: "FeatureCollection", features });
       } catch {
         // Non-critical layer — swallow fetch errors silently
       }
@@ -428,7 +477,7 @@ export default function DashboardMap({ packets, selected, onSelect, onHazardFocu
   }, []);
 
   // ── Existing packet camera logic (unchanged) ────────────────────────────
-  const withCoords = packets.filter(p => p.lat != null && p.lng != null);
+  const withCoords = packets.filter((p) => p.lat != null && p.lng != null);
 
   const flyTo = useCallback((p: EmergencyPacket) => {
     mapRef.current?.flyTo({
@@ -448,60 +497,82 @@ export default function DashboardMap({ packets, selected, onSelect, onHazardFocu
     if (!map) return;
 
     if (withCoords.length === 1) {
-      map.flyTo({ center: [withCoords[0].lng!, withCoords[0].lat!], zoom: 8, duration: 800 });
+      map.flyTo({
+        center: [withCoords[0].lng!, withCoords[0].lat!],
+        zoom: 8,
+        duration: 800,
+      });
       return;
     }
 
-    const lngs = withCoords.map(p => p.lng!);
-    const lats = withCoords.map(p => p.lat!);
+    const lngs = withCoords.map((p) => p.lng!);
+    const lats = withCoords.map((p) => p.lat!);
     map.fitBounds(
-      [[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]],
-      { padding: 80, duration: 800 }
+      [
+        [Math.min(...lngs), Math.min(...lats)],
+        [Math.max(...lngs), Math.max(...lats)],
+      ],
+      { padding: 80, duration: 800 },
     );
-  // Only run once on first data load
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Only run once on first data load
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [withCoords.length > 0]);
 
   return (
-    <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+    <div style={{ position: "relative", width: "100%", height: "100%" }}>
       <Map
         ref={mapRef}
         mapboxAccessToken={process.env.NEXT_PUBLIC_MAPBOX_TOKEN}
         initialViewState={{ longitude: 0, latitude: 20, zoom: 1.5 }}
         mapStyle="mapbox://styles/mapbox/dark-v11"
-        style={{ width: '100%', height: '100%' }}
-        onMove={evt => {
+        style={{ width: "100%", height: "100%" }}
+        onMove={(evt) => {
           setMapZoom(evt.viewState.zoom);
         }}
         interactiveLayerIds={[
-          ...(eqVisible ? ['earthquakes-circles'] : []),
-          ...(gdacsVisible && mapZoom >= MIN_ZOOM_GDACS ? ['gdacs-events-circles'] : []),
-          ...(fireVisible && mapZoom >= MIN_ZOOM_FIRMS ? ['wildfire-hotspots'] : []),
-          ...(eonetVisible && mapZoom >= MIN_ZOOM_EONET_POINTS ? ['eonet-events-points'] : []),
-          ...(eonetVisible && mapZoom >= MIN_ZOOM_EONET_AREAS ? ['eonet-events-areas'] : []),
+          ...(eqVisible ? ["earthquakes-circles"] : []),
+          ...(gdacsVisible && mapZoom >= MIN_ZOOM_GDACS
+            ? ["gdacs-events-circles"]
+            : []),
+          ...(fireVisible && mapZoom >= MIN_ZOOM_FIRMS
+            ? ["wildfire-hotspots"]
+            : []),
+          ...(eonetVisible && mapZoom >= MIN_ZOOM_EONET_POINTS
+            ? ["eonet-events-points"]
+            : []),
+          ...(eonetVisible && mapZoom >= MIN_ZOOM_EONET_AREAS
+            ? ["eonet-events-areas"]
+            : []),
         ]}
-        onClick={e => {
+        onClick={(e) => {
           const feature = e.features?.[0];
-          if (feature?.layer?.id === 'earthquakes-circles') {
-            const model = buildEarthquakePopupModel(feature.properties as EqProperties);
+          if (feature?.layer?.id === "earthquakes-circles") {
+            const model = buildEarthquakePopupModel(
+              feature.properties as EqProperties,
+            );
             onHazardFocus?.(model);
-          } else if (feature?.layer?.id === 'gdacs-events-circles') {
+          } else if (feature?.layer?.id === "gdacs-events-circles") {
             const clickedProperties = feature.properties as GdacsProperties;
-            const matchingFeature = gdacsData.features.find(candidate => {
-              const candidateProps = candidate.properties as GdacsProperties | undefined;
+            const matchingFeature = gdacsData.features.find((candidate) => {
+              const candidateProps = candidate.properties as
+                | GdacsProperties
+                | undefined;
               return (
                 candidateProps?.eventid === clickedProperties.eventid &&
                 candidateProps?.episodeid === clickedProperties.episodeid
               );
             });
             const properties =
-              (matchingFeature?.properties as GdacsProperties | undefined) ?? clickedProperties;
-            const hazardColor = getHazardColor(getHazardKindFromGdacsEventType(properties.eventtype));
+              (matchingFeature?.properties as GdacsProperties | undefined) ??
+              clickedProperties;
+            const hazardColor = getHazardColor(
+              getHazardKindFromGdacsEventType(properties.eventtype),
+            );
 
             setGdacsGeometryColor(hazardColor);
             onHazardFocus?.(buildGdacsPopupModel(properties));
 
-            const geometryKey = `${properties.eventtype ?? 'unknown'}:${properties.eventid ?? 'unknown'}:${properties.episodeid ?? 'unknown'}`;
+            const geometryKey = `${properties.eventtype ?? "unknown"}:${properties.eventid ?? "unknown"}:${properties.episodeid ?? "unknown"}`;
             const geometryUrl = properties.url?.geometry;
 
             if (gdacsGeometryKey === geometryKey && gdacsGeometryData) {
@@ -517,27 +588,32 @@ export default function DashboardMap({ packets, selected, onSelect, onHazardFocu
 
             if (geometryUrl) {
               void fetch(geometryUrl)
-                .then(async res => {
+                .then(async (res) => {
                   if (!res.ok) return null;
                   return res.json();
                 })
-                .then(json => {
+                .then((json) => {
                   if (!json) return;
 
-                  if (json.type === 'FeatureCollection' && Array.isArray(json.features)) {
+                  if (
+                    json.type === "FeatureCollection" &&
+                    Array.isArray(json.features)
+                  ) {
                     const featureCollection = json as GeoJSON.FeatureCollection;
-                    gdacsGeometryCacheRef.current[geometryKey] = featureCollection;
+                    gdacsGeometryCacheRef.current[geometryKey] =
+                      featureCollection;
                     setGdacsGeometryKey(geometryKey);
                     setGdacsGeometryData(featureCollection);
                     return;
                   }
 
-                  if (json.type === 'Feature') {
+                  if (json.type === "Feature") {
                     const featureCollection = {
-                      type: 'FeatureCollection',
+                      type: "FeatureCollection",
                       features: [json as GeoJSON.Feature],
                     };
-                    gdacsGeometryCacheRef.current[geometryKey] = featureCollection;
+                    gdacsGeometryCacheRef.current[geometryKey] =
+                      featureCollection;
                     setGdacsGeometryKey(geometryKey);
                     setGdacsGeometryData(featureCollection);
                   }
@@ -547,14 +623,21 @@ export default function DashboardMap({ packets, selected, onSelect, onHazardFocu
                 });
             }
           } else {
-            if (feature?.layer?.id === 'wildfire-hotspots') {
-              const model = buildFirePopupModel(feature.properties as FireProperties);
+            if (feature?.layer?.id === "wildfire-hotspots") {
+              const model = buildFirePopupModel(
+                feature.properties as FireProperties,
+              );
               onHazardFocus?.(model);
               return;
             }
 
-            if (feature?.layer?.id === 'eonet-events-points' || feature?.layer?.id === 'eonet-events-areas') {
-              const model = buildEonetPopupModel(feature.properties as EonetProperties);
+            if (
+              feature?.layer?.id === "eonet-events-points" ||
+              feature?.layer?.id === "eonet-events-areas"
+            ) {
+              const model = buildEonetPopupModel(
+                feature.properties as EonetProperties,
+              );
               onHazardFocus?.(model);
               return;
             }
@@ -572,21 +655,21 @@ export default function DashboardMap({ packets, selected, onSelect, onHazardFocu
               id="gdacs-geometry-fill"
               type="fill"
               paint={{
-                'fill-color': [
-                  'coalesce',
-                  ['get', 'color'],
-                  gdacsGeometryColor ?? getHazardColor('unknown'),
+                "fill-color": [
+                  "coalesce",
+                  ["get", "color"],
+                  gdacsGeometryColor ?? getHazardColor("unknown"),
                 ] as unknown as string,
-                'fill-opacity': 0.18,
+                "fill-opacity": 0.18,
               }}
             />
             <Layer
               id="gdacs-geometry-outline"
               type="line"
               paint={{
-                'line-color': gdacsGeometryColor ?? getHazardColor('unknown'),
-                'line-width': 2,
-                'line-opacity': 0.85,
+                "line-color": gdacsGeometryColor ?? getHazardColor("unknown"),
+                "line-width": 2,
+                "line-opacity": 0.85,
               }}
             />
           </Source>
@@ -599,27 +682,39 @@ export default function DashboardMap({ packets, selected, onSelect, onHazardFocu
               id="gdacs-events-circles"
               type="circle"
               paint={{
-                'circle-radius': [
-                  'match', ['get', 'alertlevel'],
-                  'Red', 10,
-                  'Orange', 8,
-                  'Green', 6,
+                "circle-radius": [
+                  "match",
+                  ["get", "alertlevel"],
+                  "Red",
+                  10,
+                  "Orange",
+                  8,
+                  "Green",
+                  6,
                   5,
                 ] as unknown as number,
-                'circle-color': [
-                  'match', ['get', 'hazardKind'],
-                  'earthquake', getHazardColor('earthquake'),
-                  'tsunami', getHazardColor('tsunami'),
-                  'flood', getHazardColor('flood'),
-                  'storm', getHazardColor('storm'),
-                  'wildfire', getHazardColor('wildfire'),
-                  'volcano', getHazardColor('volcano'),
-                  'drought', getHazardColor('drought'),
-                  getHazardColor('unknown'),
+                "circle-color": [
+                  "match",
+                  ["get", "hazardKind"],
+                  "earthquake",
+                  getHazardColor("earthquake"),
+                  "tsunami",
+                  getHazardColor("tsunami"),
+                  "flood",
+                  getHazardColor("flood"),
+                  "storm",
+                  getHazardColor("storm"),
+                  "wildfire",
+                  getHazardColor("wildfire"),
+                  "volcano",
+                  getHazardColor("volcano"),
+                  "drought",
+                  getHazardColor("drought"),
+                  getHazardColor("unknown"),
                 ] as unknown as string,
-                'circle-opacity': 0.76,
-                'circle-stroke-width': 1.5,
-                'circle-stroke-color': 'rgba(15,23,42,0.9)',
+                "circle-opacity": 0.76,
+                "circle-stroke-width": 1.5,
+                "circle-stroke-color": "rgba(15,23,42,0.9)",
               }}
             />
           </Source>
@@ -632,79 +727,109 @@ export default function DashboardMap({ packets, selected, onSelect, onHazardFocu
               type="circle"
               minzoom={MIN_ZOOM_FIRMS}
               paint={{
-                'circle-radius': [
-                  'interpolate', ['linear'], ['get', 'frp'],
-                  0, 2.5,
-                  20, 4,
-                  80, 6,
-                  200, 8,
+                "circle-radius": [
+                  "interpolate",
+                  ["linear"],
+                  ["get", "frp"],
+                  0,
+                  2.5,
+                  20,
+                  4,
+                  80,
+                  6,
+                  200,
+                  8,
                 ] as unknown as number,
-                'circle-color': getHazardColor('wildfire'),
-                'circle-opacity': [
-                  'interpolate', ['linear'], ['get', 'confidence'],
-                  0, 0.32,
-                  50, 0.5,
-                  100, 0.72,
+                "circle-color": getHazardColor("wildfire"),
+                "circle-opacity": [
+                  "interpolate",
+                  ["linear"],
+                  ["get", "confidence"],
+                  0,
+                  0.32,
+                  50,
+                  0.5,
+                  100,
+                  0.72,
                 ] as unknown as number,
-                'circle-stroke-width': 1,
-                'circle-stroke-color': 'rgba(255,255,255,0.35)',
+                "circle-stroke-width": 1,
+                "circle-stroke-color": "rgba(255,255,255,0.35)",
               }}
             />
           </Source>
         )}
 
-        {eonetVisible && eonetAreaData.features.length > 0 && mapZoom >= MIN_ZOOM_EONET_AREAS && (
-          <Source id="eonet-areas" type="geojson" data={eonetAreaData}>
-            <Layer
-              id="eonet-events-areas"
-              type="fill"
-              minzoom={MIN_ZOOM_EONET_AREAS}
-              paint={{
-                'fill-color': [
-                  'match', ['get', 'hazardKind'],
-                  'storm', getHazardColor('storm'),
-                  'flood', getHazardColor('flood'),
-                  'volcano', getHazardColor('volcano'),
-                  'drought', getHazardColor('drought'),
-                  getHazardColor('unknown'),
-                ] as unknown as string,
-                'fill-opacity': 0.11,
-                'fill-outline-color': [
-                  'match', ['get', 'hazardKind'],
-                  'storm', getHazardColor('storm'),
-                  'flood', getHazardColor('flood'),
-                  'volcano', getHazardColor('volcano'),
-                  'drought', getHazardColor('drought'),
-                  getHazardColor('unknown'),
-                ] as unknown as string,
-              }}
-            />
-          </Source>
-        )}
+        {eonetVisible &&
+          eonetAreaData.features.length > 0 &&
+          mapZoom >= MIN_ZOOM_EONET_AREAS && (
+            <Source id="eonet-areas" type="geojson" data={eonetAreaData}>
+              <Layer
+                id="eonet-events-areas"
+                type="fill"
+                minzoom={MIN_ZOOM_EONET_AREAS}
+                paint={{
+                  "fill-color": [
+                    "match",
+                    ["get", "hazardKind"],
+                    "storm",
+                    getHazardColor("storm"),
+                    "flood",
+                    getHazardColor("flood"),
+                    "volcano",
+                    getHazardColor("volcano"),
+                    "drought",
+                    getHazardColor("drought"),
+                    getHazardColor("unknown"),
+                  ] as unknown as string,
+                  "fill-opacity": 0.11,
+                  "fill-outline-color": [
+                    "match",
+                    ["get", "hazardKind"],
+                    "storm",
+                    getHazardColor("storm"),
+                    "flood",
+                    getHazardColor("flood"),
+                    "volcano",
+                    getHazardColor("volcano"),
+                    "drought",
+                    getHazardColor("drought"),
+                    getHazardColor("unknown"),
+                  ] as unknown as string,
+                }}
+              />
+            </Source>
+          )}
 
-        {eonetVisible && eonetPointData.features.length > 0 && mapZoom >= MIN_ZOOM_EONET_POINTS && (
-          <Source id="eonet-points" type="geojson" data={eonetPointData}>
-            <Layer
-              id="eonet-events-points"
-              type="circle"
-              minzoom={MIN_ZOOM_EONET_POINTS}
-              paint={{
-                'circle-radius': 5,
-                'circle-color': [
-                  'match', ['get', 'hazardKind'],
-                  'storm', getHazardColor('storm'),
-                  'flood', getHazardColor('flood'),
-                  'volcano', getHazardColor('volcano'),
-                  'drought', getHazardColor('drought'),
-                  getHazardColor('unknown'),
-                ] as unknown as string,
-                'circle-opacity': 0.68,
-                'circle-stroke-width': 1.2,
-                'circle-stroke-color': 'rgba(15,23,42,0.7)',
-              }}
-            />
-          </Source>
-        )}
+        {eonetVisible &&
+          eonetPointData.features.length > 0 &&
+          mapZoom >= MIN_ZOOM_EONET_POINTS && (
+            <Source id="eonet-points" type="geojson" data={eonetPointData}>
+              <Layer
+                id="eonet-events-points"
+                type="circle"
+                minzoom={MIN_ZOOM_EONET_POINTS}
+                paint={{
+                  "circle-radius": 5,
+                  "circle-color": [
+                    "match",
+                    ["get", "hazardKind"],
+                    "storm",
+                    getHazardColor("storm"),
+                    "flood",
+                    getHazardColor("flood"),
+                    "volcano",
+                    getHazardColor("volcano"),
+                    "drought",
+                    getHazardColor("drought"),
+                    getHazardColor("unknown"),
+                  ] as unknown as string,
+                  "circle-opacity": 0.68,
+                  "circle-stroke-width": 1.2,
+                  "circle-stroke-color": "rgba(15,23,42,0.7)",
+                }}
+              />
+            </Source>
+          )}
 
         {/* ── Earthquake radius fills (below epicenter dots) ──────────── */}
         {eqRadiusData && eqVisible && mapZoom >= MIN_ZOOM_EQ_RADII && (
@@ -714,17 +839,23 @@ export default function DashboardMap({ packets, selected, onSelect, onHazardFocu
               type="fill"
               minzoom={MIN_ZOOM_EQ_RADII}
               paint={{
-                'fill-color': [
-                  'step', ['get', 'mag'],
-                  '#facc15',    // < 4: yellow
-                  4, '#f59e0b', // 4–6: amber
-                  6, '#ef4444', // > 6: red
+                "fill-color": [
+                  "step",
+                  ["get", "mag"],
+                  "#facc15", // < 4: yellow
+                  4,
+                  "#f59e0b", // 4–6: amber
+                  6,
+                  "#ef4444", // > 6: red
                 ] as unknown as string,
-                'fill-opacity': [
-                  'step', ['get', 'depth'],
-                  0.12,       // 0–70 km: shallow
-                  70, 0.08,   // 70–300 km: intermediate
-                  300, 0.05,  // > 300 km: deep
+                "fill-opacity": [
+                  "step",
+                  ["get", "depth"],
+                  0.12, // 0–70 km: shallow
+                  70,
+                  0.08, // 70–300 km: intermediate
+                  300,
+                  0.05, // > 300 km: deep
                 ] as unknown as number,
               }}
             />
@@ -733,19 +864,25 @@ export default function DashboardMap({ packets, selected, onSelect, onHazardFocu
               type="line"
               minzoom={MIN_ZOOM_EQ_RADII}
               paint={{
-                'line-color': [
-                  'step', ['get', 'mag'],
-                  '#facc15',
-                  4, '#f59e0b',
-                  6, '#ef4444',
+                "line-color": [
+                  "step",
+                  ["get", "mag"],
+                  "#facc15",
+                  4,
+                  "#f59e0b",
+                  6,
+                  "#ef4444",
                 ] as unknown as string,
-                'line-opacity': [
-                  'step', ['get', 'depth'],
+                "line-opacity": [
+                  "step",
+                  ["get", "depth"],
                   0.5,
-                  70, 0.35,
-                  300, 0.2,
+                  70,
+                  0.35,
+                  300,
+                  0.2,
                 ] as unknown as number,
-                'line-width': 1,
+                "line-width": 1,
               }}
             />
           </Source>
@@ -758,32 +895,38 @@ export default function DashboardMap({ packets, selected, onSelect, onHazardFocu
               id="earthquakes-circles"
               type="circle"
               paint={{
-                'circle-radius': [
-                  'max',
+                "circle-radius": [
+                  "max",
                   3,
-                  ['*', 0.7, ['^', 10, ['*', 0.25, ['get', 'mag']]]],
+                  ["*", 0.7, ["^", 10, ["*", 0.25, ["get", "mag"]]]],
                 ] as unknown as number,
-                'circle-color': [
-                  'step', ['get', 'mag'],
-                  '#facc15',
-                  4, '#f59e0b',
-                  6, '#ef4444',
+                "circle-color": [
+                  "step",
+                  ["get", "mag"],
+                  "#facc15",
+                  4,
+                  "#f59e0b",
+                  6,
+                  "#ef4444",
                 ] as unknown as string,
-                'circle-opacity': [
-                  'step', ['get', 'depth'],
+                "circle-opacity": [
+                  "step",
+                  ["get", "depth"],
                   0.9,
-                  70, 0.7,
-                  300, 0.5,
+                  70,
+                  0.7,
+                  300,
+                  0.5,
                 ] as unknown as number,
-                'circle-stroke-width': 1.5,
-                'circle-stroke-color': 'rgba(0,0,0,0.5)',
+                "circle-stroke-width": 1.5,
+                "circle-stroke-color": "rgba(0,0,0,0.5)",
               }}
             />
           </Source>
         )}
 
         {/* ── Emergency packet markers (unchanged) ───────────────────── */}
-        {withCoords.map(packet => {
+        {withCoords.map((packet) => {
           const isSelected = selected?.id === packet.id;
           const color = statusColor(packet.status);
           const size = isSelected ? 44 : 34;
@@ -794,254 +937,226 @@ export default function DashboardMap({ packets, selected, onSelect, onHazardFocu
               longitude={packet.lng!}
               latitude={packet.lat!}
               anchor="center"
-              onClick={e => { e.originalEvent.stopPropagation(); onHazardFocus?.(null); onSelect(packet); }}
+              onClick={(e) => {
+                e.originalEvent.stopPropagation();
+                onHazardFocus?.(null);
+                onSelect(packet);
+              }}
             >
               <div
                 style={{
                   width: size,
                   height: size,
-                  borderRadius: '50%',
+                  borderRadius: "50%",
                   backgroundColor: color,
                   border: `${isSelected ? 3 : 2}px solid white`,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  cursor: "pointer",
                   fontSize: isSelected ? 18 : 14,
                   fontWeight: 800,
-                  color: 'white',
+                  color: "white",
                   boxShadow: isSelected
                     ? `0 0 0 4px ${color}55, 0 4px 12px rgba(0,0,0,0.5)`
-                    : '0 2px 6px rgba(0,0,0,0.4)',
-                  transition: 'all 0.2s ease',
+                    : "0 2px 6px rgba(0,0,0,0.4)",
+                  transition: "all 0.2s ease",
                 }}
               >
-                {packet.status === 'DANGER' ? '!' : packet.status === 'SAFE' ? '✓' : '?'}
+                {packet.status === "DANGER"
+                  ? "!"
+                  : packet.status === "SAFE"
+                    ? "✓"
+                    : "?"}
               </div>
             </Marker>
           );
         })}
       </Map>
 
-      {/* ── Layer toggle (top-left, above GL canvas) ───────────────────── */}
-      <button
-        onClick={() => { setEqVisible(v => !v); onHazardFocus?.(null); }}
+      {/* ── Layer toggles (top-left, flex row) ──────────────────────────── */}
+      <div
         style={{
-          position: 'absolute',
+          position: "absolute",
           top: 10,
           left: 10,
           zIndex: 10,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-          padding: '6px 12px',
-          borderRadius: 8,
-          border: `1px solid ${eqVisible ? '#f97316' : '#334155'}`,
-          backgroundColor: eqVisible ? 'rgba(249,115,22,0.15)' : 'rgba(15,23,42,0.85)',
-          color: eqVisible ? '#fb923c' : '#64748b',
-          fontSize: 13,
-          fontWeight: 600,
-          cursor: 'pointer',
-          backdropFilter: 'blur(4px)',
-          transition: 'all 0.15s ease',
+          display: "flex",
+          flexWrap: "wrap",
+          gap: 8,
+          maxWidth: "calc(100% - 20px)",
         }}
       >
-        <span
-          style={{
-            width: 8,
-            height: 8,
-            borderRadius: '50%',
-            backgroundColor: eqVisible ? '#f97316' : '#334155',
-            display: 'inline-block',
-            flexShrink: 0,
-          }}
-        />
-        Earthquakes
-      </button>
-
-      <button
-        onClick={() => {
-          setGdacsVisible(v => {
-            if (v) {
-              setGdacsGeometryData(null);
-              setGdacsGeometryKey(null);
-              setGdacsGeometryColor(null);
-            }
-            return !v;
-          });
-          onHazardFocus?.(null);
-        }}
-        style={{
-          position: 'absolute',
-          top: 10,
-          left: 122,
-          zIndex: 10,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-          padding: '6px 12px',
-          borderRadius: 8,
-          border: `1px solid ${gdacsVisible ? '#ef4444' : '#334155'}`,
-          backgroundColor: gdacsVisible ? 'rgba(239,68,68,0.15)' : 'rgba(15,23,42,0.85)',
-          color: gdacsVisible ? '#f87171' : '#64748b',
-          fontSize: 13,
-          fontWeight: 600,
-          cursor: 'pointer',
-          backdropFilter: 'blur(4px)',
-          transition: 'all 0.15s ease',
-        }}
-      >
-        <span
-          style={{
-            width: 8,
-            height: 8,
-            borderRadius: '50%',
-            backgroundColor: gdacsVisible ? '#ef4444' : '#334155',
-            display: 'inline-block',
-            flexShrink: 0,
-          }}
-        />
-        Global Disasters
-      </button>
-
-      <button
-        onClick={() => { setFireVisible(v => !v); onHazardFocus?.(null); }}
-        style={{
-          position: 'absolute',
-          top: 10,
-          left: 260,
-          zIndex: 10,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-          padding: '6px 12px',
-          borderRadius: 8,
-          border: `1px solid ${fireVisible ? '#ef4444' : '#334155'}`,
-          backgroundColor: fireVisible ? 'rgba(239,68,68,0.15)' : 'rgba(15,23,42,0.85)',
-          color: fireVisible ? '#f87171' : '#64748b',
-          fontSize: 13,
-          fontWeight: 600,
-          cursor: 'pointer',
-          backdropFilter: 'blur(4px)',
-          transition: 'all 0.15s ease',
-        }}
-      >
-        <span
-          style={{
-            width: 8,
-            height: 8,
-            borderRadius: '50%',
-            backgroundColor: fireVisible ? '#ef4444' : '#334155',
-            display: 'inline-block',
-            flexShrink: 0,
-          }}
-        />
-        Wildfires
-      </button>
-
-      <button
-        onClick={() => { setEonetVisible(v => !v); onHazardFocus?.(null); }}
-        style={{
-          position: 'absolute',
-          top: 10,
-          left: 360,
-          zIndex: 10,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-          padding: '6px 12px',
-          borderRadius: 8,
-          border: `1px solid ${eonetVisible ? '#0ea5e9' : '#334155'}`,
-          backgroundColor: eonetVisible ? 'rgba(14,165,233,0.15)' : 'rgba(15,23,42,0.85)',
-          color: eonetVisible ? '#38bdf8' : '#64748b',
-          fontSize: 13,
-          fontWeight: 600,
-          cursor: 'pointer',
-          backdropFilter: 'blur(4px)',
-          transition: 'all 0.15s ease',
-        }}
-      >
-        <span
-          style={{
-            width: 8,
-            height: 8,
-            borderRadius: '50%',
-            backgroundColor: eonetVisible ? '#0ea5e9' : '#334155',
-            display: 'inline-block',
-            flexShrink: 0,
-          }}
-        />
-        Natural Events
-      </button>
+        {(
+          [
+            {
+              label: "Earthquakes",
+              active: eqVisible,
+              onClick: () => {
+                setEqVisible((v) => !v);
+                onHazardFocus?.(null);
+              },
+            },
+            {
+              label: "Global Disasters",
+              active: gdacsVisible,
+              onClick: () => {
+                setGdacsVisible((v) => {
+                  if (v) {
+                    setGdacsGeometryData(null);
+                    setGdacsGeometryKey(null);
+                    setGdacsGeometryColor(null);
+                  }
+                  return !v;
+                });
+                onHazardFocus?.(null);
+              },
+            },
+            {
+              label: "Wildfires",
+              active: fireVisible,
+              onClick: () => {
+                setFireVisible((v) => !v);
+                onHazardFocus?.(null);
+              },
+            },
+            {
+              label: "Natural Events",
+              active: eonetVisible,
+              onClick: () => {
+                setEonetVisible((v) => !v);
+                onHazardFocus?.(null);
+              },
+            },
+          ] as { label: string; active: boolean; onClick: () => void }[]
+        ).map(({ label, active, onClick }) => (
+          <button
+            key={label}
+            onClick={onClick}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 6,
+              padding: "6px 14px",
+              borderRadius: 8,
+              border: `1px solid ${active ? "#64748b" : "#2d3748"}`,
+              backgroundColor: active
+                ? "rgba(100,116,139,0.18)"
+                : "rgba(15,23,42,0.80)",
+              color: active ? "#cbd5e1" : "#4b5563",
+              fontSize: 13,
+              fontWeight: 600,
+              cursor: "pointer",
+              backdropFilter: "blur(6px)",
+              transition: "all 0.15s ease",
+              whiteSpace: "nowrap",
+            }}
+          >
+            <span
+              style={{
+                width: 7,
+                height: 7,
+                borderRadius: "50%",
+                backgroundColor: active ? "#94a3b8" : "#334155",
+                display: "inline-block",
+                flexShrink: 0,
+              }}
+            />
+            {label}
+          </button>
+        ))}
+      </div>
 
       <div
         style={{
-          position: 'absolute',
+          position: "absolute",
           right: 10,
           bottom: 10,
           zIndex: 10,
-          width: legendOpen ? 248 : 'auto',
+          width: legendOpen ? 248 : "auto",
           borderRadius: 12,
-          border: '1px solid rgba(51,65,85,0.9)',
-          backgroundColor: 'rgba(15,23,42,0.88)',
-          color: '#e2e8f0',
-          backdropFilter: 'blur(10px)',
-          boxShadow: '0 10px 30px rgba(2,6,23,0.35)',
-          overflow: 'hidden',
+          border: "1px solid rgba(51,65,85,0.9)",
+          backgroundColor: "rgba(15,23,42,0.88)",
+          color: "#e2e8f0",
+          backdropFilter: "blur(10px)",
+          boxShadow: "0 10px 30px rgba(2,6,23,0.35)",
+          overflow: "hidden",
         }}
       >
         <button
-          onClick={() => setLegendOpen(v => !v)}
+          onClick={() => setLegendOpen((v) => !v)}
           style={{
-            width: '100%',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
+            width: "100%",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
             gap: 12,
-            padding: '10px 12px',
-            background: 'transparent',
-            border: 'none',
-            color: '#f8fafc',
-            cursor: 'pointer',
+            padding: "10px 12px",
+            background: "transparent",
+            border: "none",
+            color: "#f8fafc",
+            cursor: "pointer",
             fontSize: 13,
             fontWeight: 700,
           }}
         >
           <span>Map Legend</span>
-          <span style={{ color: '#94a3b8', fontSize: 12 }}>{legendOpen ? 'Hide' : 'Show'}</span>
+          <span style={{ color: "#94a3b8", fontSize: 12 }}>
+            {legendOpen ? "Hide" : "Show"}
+          </span>
         </button>
 
         {legendOpen && (
-          <div style={{ padding: '0 12px 12px' }}>
-            <div style={{ fontSize: 11, color: '#94a3b8', fontWeight: 700, letterSpacing: 0.7, textTransform: 'uppercase', marginBottom: 8 }}>
-              Hazard Colors
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 12 }}>
+          <div style={{ padding: "0 12px 12px" }}>
+            <div
+              style={{
+                fontSize: 11,
+                color: "#94a3b8",
+                fontWeight: 700,
+                letterSpacing: 0.7,
+                textTransform: "uppercase",
+                marginBottom: 8,
+              }}
+            ></div>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "1fr 1fr",
+                gap: 8,
+                marginBottom: 12,
+              }}
+            >
               {[
-                ['Earthquake', getHazardColor('earthquake')],
-                ['Wildfire', getHazardColor('wildfire')],
-                ['Flood / Water', getHazardColor('flood')],
-                ['Storm / Cyclone', getHazardColor('storm')],
-                ['Volcano', getHazardColor('volcano')],
-                ['Drought / Heat', getHazardColor('drought')],
+                ["Earthquake", getHazardColor("earthquake")],
+                ["Wildfire", getHazardColor("wildfire")],
+                ["Flood / Water", getHazardColor("flood")],
+                ["Storm / Cyclone", getHazardColor("storm")],
+                ["Volcano", getHazardColor("volcano")],
+                ["Drought / Heat", getHazardColor("drought")],
               ].map(([label, color]) => (
-                <div key={label} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: '#cbd5e1' }}>
-                  <span style={{ width: 9, height: 9, borderRadius: '50%', backgroundColor: color, display: 'inline-block', flexShrink: 0 }} />
+                <div
+                  key={label}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    fontSize: 12,
+                    color: "#cbd5e1",
+                  }}
+                >
+                  <span
+                    style={{
+                      width: 9,
+                      height: 9,
+                      borderRadius: "50%",
+                      backgroundColor: color,
+                      display: "inline-block",
+                      flexShrink: 0,
+                    }}
+                  />
                   <span>{label}</span>
                 </div>
               ))}
-            </div>
-
-            <div style={{ fontSize: 11, color: '#94a3b8', fontWeight: 700, letterSpacing: 0.7, textTransform: 'uppercase', marginBottom: 8 }}>
-              Visual Rules
-            </div>
-            <div style={{ display: 'grid', gap: 6, fontSize: 12, color: '#cbd5e1', lineHeight: 1.45 }}>
-              <div>Point color shows hazard type.</div>
-              <div>Point size shows severity or intensity when available.</div>
-              <div>Filled areas show source-provided event geometry.</div>
-              <div>GDACS wildfire events are suppressed in favor of FIRMS hotspots.</div>
-              <div>GDACS and earthquake radii appear from zoom level 1.5, with EONET areas from 2.</div>
-              <div>EONET points appear from zoom level 2.5 and FIRMS hotspots from zoom level 3.</div>
             </div>
           </div>
         )}
