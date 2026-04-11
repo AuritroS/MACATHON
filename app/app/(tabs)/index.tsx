@@ -27,7 +27,8 @@ import {
   subscribeDelivery,
   DeliveryInfo,
 } from '@/lib/sync-worker';
-import { useTheme, statusColors, hazardColors, palette } from '@/lib/tokens';
+import { useTheme, statusColors, hazardColors } from '@/lib/tokens';
+import { chrome, radius, spacing, typography } from '@/lib/design-system';
 
 function getDisplayTier(
   tier: ConnectivityTier,
@@ -86,7 +87,7 @@ export default function EmergencyScreen() {
       unsubDelivery();
       clearInterval(countInterval);
     };
-  }, []);
+  }, [refreshCount]);
 
   const handleStatus = useCallback(
     async (status: 'SAFE' | 'DANGER') => {
@@ -112,7 +113,7 @@ export default function EmergencyScreen() {
         setSending(false);
       }
     },
-    [sending, refreshCount, router],
+    [sending, refreshCount],
   );
 
   const toggleSatellite = useCallback((value: boolean) => {
@@ -128,7 +129,7 @@ export default function EmergencyScreen() {
       <ScrollView contentContainerStyle={styles.container} bounces={false}>
         {satMode && (
           <View style={[styles.satelliteBanner, { backgroundColor: hazardColors.storm }]}>
-            <Text style={styles.satelliteBannerText}>⬡ SATELLITE MODE ACTIVE — 20s DELAY</Text>
+            <Text style={styles.satelliteBannerText}>SATELLITE MODE ACTIVE - 20S DELAY</Text>
           </View>
         )}
 
@@ -140,7 +141,15 @@ export default function EmergencyScreen() {
         </View>
 
         {/* Connectivity & sync status */}
-        <View style={[styles.statusCard, { backgroundColor: theme.surface }]}>
+        <View
+          style={[
+            styles.statusCard,
+            chrome.ambientShadow,
+            {
+              backgroundColor: theme.surface,
+              borderColor: theme.borderSubtle,
+            },
+          ]}>
           <View style={[styles.tierBadge, { backgroundColor: badgeColor }]}>
             <Text style={styles.tierText}>{displayTier}</Text>
           </View>
@@ -190,7 +199,14 @@ export default function EmergencyScreen() {
         </View>
 
         {/* Satellite mode toggle */}
-        <View style={[styles.toggleRow, { backgroundColor: theme.surface }]}>
+        <View
+          style={[
+            styles.toggleRow,
+            {
+              backgroundColor: theme.surface,
+              borderColor: theme.borderSubtle,
+            },
+          ]}>
           <Text style={[styles.toggleLabel, { color: theme.textSecondary }]}>Satellite Mode (demo)</Text>
           <Switch
             value={satMode}
@@ -203,14 +219,26 @@ export default function EmergencyScreen() {
         {/* Mesh relay buttons */}
         <View style={styles.meshRow}>
           <TouchableOpacity
-            style={[styles.meshButton, { backgroundColor: theme.surface }]}
+            style={[
+              styles.meshButton,
+              {
+                backgroundColor: theme.surface,
+                borderColor: theme.borderSubtle,
+              },
+            ]}
             onPress={() => router.push('/mesh/send')}
           >
             <Text style={[styles.meshButtonText, { color: theme.textSecondary }]}>QR Send</Text>
             <Text style={[styles.meshButtonSub, { color: theme.textFaint }]}>Broadcast packet</Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.meshButton, { backgroundColor: theme.surface }]}
+            style={[
+              styles.meshButton,
+              {
+                backgroundColor: theme.surface,
+                borderColor: theme.borderSubtle,
+              },
+            ]}
             onPress={() => router.push('/mesh/receive')}
           >
             <Text style={[styles.meshButtonText, { color: theme.textSecondary }]}>QR Receive</Text>
@@ -227,109 +255,106 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   container: {
-    padding: 20,
-    paddingTop: 24,
+    padding: spacing.xl,
+    paddingTop: spacing.xxl,
   },
   satelliteBanner: {
-    borderRadius: 10,
-    padding: 10,
-    marginBottom: 16,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    marginBottom: spacing.lg,
     alignItems: 'center',
   },
   satelliteBannerText: {
     color: '#000',
-    fontWeight: '700',
+    ...typography.label,
     fontSize: 13,
-    letterSpacing: 0.5,
+    letterSpacing: 1.2,
   },
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 20,
+    marginBottom: spacing.xl,
   },
-  title: {
-    fontSize: 26,
-    fontWeight: '700',
-  },
+  title: typography.screenTitle,
   profileBtn: {
-    padding: 4,
+    padding: spacing.xs,
   },
   profileBtnText: {
     fontSize: 24,
   },
   statusCard: {
-    borderRadius: 14,
-    padding: 16,
+    borderRadius: radius.xl,
+    borderWidth: chrome.cardBorderWidth,
+    padding: spacing.lg,
     marginBottom: 28,
     gap: 6,
   },
   tierBadge: {
     alignSelf: 'flex-start',
-    borderRadius: 8,
+    borderRadius: radius.pill,
     paddingHorizontal: 12,
     paddingVertical: 5,
     marginBottom: 4,
   },
   tierText: {
     color: '#fff',
-    fontWeight: '700',
-    fontSize: 15,
-    letterSpacing: 1,
+    ...typography.label,
+    fontSize: 12,
   },
   statusLine: {
-    fontSize: 14,
+    ...typography.body,
   },
   statusHighlight: {
-    fontWeight: '600',
+    ...typography.bodyStrong,
   },
   statusSmall: {
     fontSize: 12,
   },
   buttonRow: {
     flexDirection: 'row',
-    gap: 14,
-    marginBottom: 20,
+    gap: spacing.md,
+    marginBottom: spacing.xl,
   },
   actionButton: {
     flex: 1,
     height: 130,
-    borderRadius: 18,
+    borderRadius: radius.xl,
     alignItems: 'center',
     justifyContent: 'center',
   },
   dimmed: { opacity: 0.4 },
   actionButtonText: {
     color: '#fff',
-    fontSize: 26,
-    fontWeight: '800',
-    letterSpacing: 2,
+    ...typography.metric,
+    letterSpacing: 1.5,
   },
   toggleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderRadius: 14,
-    padding: 16,
+    borderRadius: radius.lg,
+    borderWidth: chrome.cardBorderWidth,
+    padding: spacing.lg,
     marginBottom: 14,
   },
   toggleLabel: {
-    fontSize: 15,
+    ...typography.bodyStrong,
   },
   meshRow: {
     flexDirection: 'row',
-    gap: 12,
+    gap: spacing.md,
   },
   meshButton: {
     flex: 1,
-    borderRadius: 14,
-    padding: 16,
+    borderRadius: radius.lg,
+    borderWidth: chrome.cardBorderWidth,
+    padding: spacing.lg,
     alignItems: 'center',
     gap: 4,
   },
   meshButtonText: {
-    fontSize: 15,
-    fontWeight: '600',
+    ...typography.sectionTitle,
   },
   meshButtonSub: {
     fontSize: 12,

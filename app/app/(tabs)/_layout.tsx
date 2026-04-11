@@ -5,6 +5,7 @@ import { HapticTab } from '@/components/haptic-tab';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { radius, typography } from '@/lib/design-system';
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
@@ -21,13 +22,10 @@ export default function TabLayout() {
           position: 'absolute',
           height: 72,
           paddingTop: 8,
+          borderTopLeftRadius: radius.xl,
+          borderTopRightRadius: radius.xl,
         },
-        tabBarLabelStyle: {
-          fontSize: 10,
-          fontWeight: '700',
-          letterSpacing: 1,
-          textTransform: 'uppercase',
-        },
+        tabBarLabelStyle: typography.tabLabel,
       }}>
       <Tabs.Screen
         name="explore"

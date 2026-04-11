@@ -14,7 +14,8 @@ import { buildPacket, type TriageData, type Severity } from '@/lib/packet-builde
 import { writeToOutbox } from '@/lib/outbox';
 import { flushOutbox } from '@/lib/sync-worker';
 import { getLocalProfile } from '@/lib/profile-store';
-import { statusColors, eqColors } from '@/lib/tokens';
+import { statusColors, eqColors, useTheme } from '@/lib/tokens';
+import { chrome, radius, spacing, typography } from '@/lib/design-system';
 
 const SEVERITIES: { key: Severity; label: string; accent: string }[] = [
   { key: 'low',      label: 'LOW',      accent: eqColors.low },
@@ -24,6 +25,7 @@ const SEVERITIES: { key: Severity; label: string; accent: string }[] = [
 ];
 
 export default function TriageScreen() {
+  const theme = useTheme();
   const [isTrapped, setIsTrapped]       = useState(false);
   const [needsMedical, setNeedsMedical] = useState(false);
   const [canMove, setCanMove]           = useState(true);
@@ -58,11 +60,13 @@ export default function TriageScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]}>
       <ScrollView contentContainerStyle={styles.container} bounces={false}>
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>Situation Report</Text>
-          <Text style={styles.headerSub}>Provide details to assist rescue coordination</Text>
+          <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>Situation Report</Text>
+          <Text style={[styles.headerSub, { color: theme.textFaint }]}>
+            Provide details to assist rescue coordination
+          </Text>
         </View>
 
         {/* Tactical Badges / Toggles */}
@@ -86,15 +90,15 @@ export default function TriageScreen() {
               onToggle={() => setCanMove(v => !v)}
               accent={statusColors.SAFE}
             />
-            <View style={styles.detailFieldCard}>
-              <Text style={styles.detailLabel}>Count</Text>
+            <View style={[styles.detailFieldCard, { backgroundColor: theme.surface, borderColor: theme.borderSubtle }]}>
+              <Text style={[styles.detailLabel, { color: theme.border }]}>Count</Text>
               <View style={styles.miniCounter}>
                 <TouchableOpacity onPress={() => setPeopleCount(v => Math.max(1, v - 1))}>
-                  <Text style={styles.miniCounterBtn}>−</Text>
+                  <Text style={[styles.miniCounterBtn, { color: theme.textFaint }]}>-</Text>
                 </TouchableOpacity>
-                <Text style={styles.miniCounterValue}>{peopleCount}</Text>
+                <Text style={[styles.miniCounterValue, { color: theme.textPrimary }]}>{peopleCount}</Text>
                 <TouchableOpacity onPress={() => setPeopleCount(v => Math.min(99, v + 1))}>
-                  <Text style={styles.miniCounterBtn}>+</Text>
+                  <Text style={[styles.miniCounterBtn, { color: theme.textFaint }]}>+</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -103,13 +107,14 @@ export default function TriageScreen() {
 
         {/* Urgency Selection */}
         <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Urgency Level</Text>
+          <Text style={[styles.sectionLabel, { color: theme.textDisabled }]}>Urgency Level</Text>
           <View style={styles.severityRow}>
             {SEVERITIES.map(s => (
               <TouchableOpacity
                 key={s.key}
                 style={[
                   styles.severityBtn,
+                  { borderColor: theme.borderSubtle, backgroundColor: theme.surfaceLow },
                   severity === s.key && { backgroundColor: 'rgba(255,255,255,0.05)', borderColor: s.accent },
                 ]}
                 onPress={() => setSeverity(s.key)}
@@ -117,7 +122,7 @@ export default function TriageScreen() {
                 <View style={[styles.severityDot, { backgroundColor: s.accent }, severity !== s.key && { opacity: 0.3 }]} />
                 <Text style={[
                   styles.severityBtnText, 
-                  { color: severity === s.key ? '#f1f5f9' : '#475569' }
+                  { color: severity === s.key ? theme.textPrimary : theme.textDisabled }
                 ]}>
                   {s.label}
                 </Text>
@@ -127,39 +132,46 @@ export default function TriageScreen() {
         </View>
 
         {/* Large People Counter */}
-        <View style={styles.mainCard}>
-          <Text style={styles.detailLabel}>Personnel at Location</Text>
+        <View style={[styles.mainCard, { backgroundColor: theme.surfaceLow, borderColor: theme.borderSubtle }]}>
+          <Text style={[styles.detailLabel, { color: theme.border }]}>Personnel at Location</Text>
           <View style={styles.counter}>
             <TouchableOpacity
-              style={styles.counterBtn}
+              style={[styles.counterBtn, { backgroundColor: theme.surface, borderColor: theme.borderSubtle }]}
               onPress={() => setPeopleCount(v => Math.max(1, v - 1))}
             >
-              <Text style={styles.counterBtnText}>−</Text>
+              <Text style={[styles.counterBtnText, { color: theme.textPrimary }]}>-</Text>
             </TouchableOpacity>
-            <Text style={styles.counterValue}>{peopleCount}</Text>
+            <Text style={[styles.counterValue, { color: theme.textPrimary }]}>{peopleCount}</Text>
             <TouchableOpacity
-              style={styles.counterBtn}
+              style={[styles.counterBtn, { backgroundColor: theme.surface, borderColor: theme.borderSubtle }]}
               onPress={() => setPeopleCount(v => Math.min(99, v + 1))}
             >
-              <Text style={styles.counterBtnText}>+</Text>
+              <Text style={[styles.counterBtnText, { color: theme.textPrimary }]}>+</Text>
             </TouchableOpacity>
           </View>
         </View>
 
-        <View style={styles.mainCard}>
-          <Text style={styles.detailLabel}>Situation Notes</Text>
+        <View style={[styles.mainCard, { backgroundColor: theme.surfaceLow, borderColor: theme.borderSubtle }]}>
+          <Text style={[styles.detailLabel, { color: theme.border }]}>Situation Notes</Text>
           <TextInput
-            style={styles.notesInput}
+            style={[
+              styles.notesInput,
+              {
+                backgroundColor: theme.surface,
+                borderColor: theme.borderSubtle,
+                color: theme.textSecondary,
+              },
+            ]}
             value={note}
             onChangeText={setNote}
             placeholder="Smoke, blocked exits, visible injuries, landmarks..."
-            placeholderTextColor="#475569"
+            placeholderTextColor={theme.textDisabled}
             multiline
             numberOfLines={4}
             textAlignVertical="top"
             maxLength={240}
           />
-          <Text style={styles.notesHint}>{note.length}/240</Text>
+          <Text style={[styles.notesHint, { color: theme.textDisabled }]}>{note.length}/240</Text>
         </View>
 
         {/* Actions */}
@@ -179,7 +191,7 @@ export default function TriageScreen() {
             disabled={sending}
             activeOpacity={0.7}
           >
-            <Text style={styles.skipBtnText}>TRANSMIT SIGNAL ONLY</Text>
+            <Text style={[styles.skipBtnText, { color: theme.textDisabled }]}>TRANSMIT SIGNAL ONLY</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -216,8 +228,8 @@ function TacticalToggle({
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#0c0e12' },
-  container: { padding: 20, paddingTop: 32, paddingBottom: 60 },
+  safe: { flex: 1 },
+  container: { padding: spacing.xl, paddingTop: spacing.xxxl, paddingBottom: 60 },
   header: {
     marginBottom: 32,
     gap: 2,
@@ -228,56 +240,44 @@ const styles = StyleSheet.create({
     letterSpacing: 1.5,
     textTransform: 'uppercase',
   },
-  headerTitle: {
-    fontSize: 32,
-    fontWeight: '700',
-    letterSpacing: -0.5,
-    color: '#f1f5f9',
-  },
+  headerTitle: typography.screenTitle,
   headerSub: {
-    color: '#64748b',
     fontSize: 13,
     marginTop: 4,
     lineHeight: 18,
   },
   section: { marginBottom: 28 },
   sectionLabel: {
-    color: '#475569',
+    ...typography.label,
     fontSize: 9,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 1,
     marginBottom: 12,
   },
   mainCard: {
-    backgroundColor: 'rgba(17,19,24,0.96)',
-    borderRadius: 20,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.05)',
+    ...chrome.ambientShadow,
+    borderRadius: radius.xl,
+    padding: spacing.xl,
+    borderWidth: chrome.cardBorderWidth,
     marginBottom: 24,
   },
   detailGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: spacing.sm,
   },
   detailFieldCard: {
     width: '48.5%',
-    borderRadius: 14,
+    borderRadius: radius.md,
     paddingHorizontal: 14,
     paddingVertical: 12,
     backgroundColor: 'rgba(255,255,255,0.03)',
-    borderWidth: 1,
+    borderWidth: chrome.cardBorderWidth,
     borderColor: 'rgba(255,255,255,0.05)',
     justifyContent: 'center',
   },
   detailLabel: {
-    color: '#334155',
+    ...typography.label,
     fontSize: 8,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
+    lineHeight: 10,
     marginBottom: 4,
   },
   detailValueHero: {
@@ -305,7 +305,7 @@ const styles = StyleSheet.create({
   },
   severityRow: {
     flexDirection: 'row',
-    gap: 8,
+    gap: spacing.sm,
   },
   severityBtn: {
     flex: 1,
@@ -313,10 +313,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.05)',
-    backgroundColor: 'rgba(255,255,255,0.02)',
+    borderRadius: radius.md,
+    borderWidth: chrome.cardBorderWidth,
     paddingVertical: 12,
   },
   severityDot: {
@@ -339,22 +337,17 @@ const styles = StyleSheet.create({
   counterBtn: {
     width: 52,
     height: 52,
-    borderRadius: 16,
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderRadius: radius.lg,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.05)',
+    borderWidth: chrome.cardBorderWidth,
   },
   counterBtnText: { color: '#f1f5f9', fontSize: 24, fontWeight: '600' },
   counterValue: { color: '#f1f5f9', fontSize: 48, fontWeight: '800', minWidth: 80, textAlign: 'center' },
   notesInput: {
     minHeight: 116,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.06)',
-    backgroundColor: 'rgba(255,255,255,0.025)',
-    color: '#e2e8f0',
+    borderRadius: radius.lg,
+    borderWidth: chrome.cardBorderWidth,
     paddingHorizontal: 14,
     paddingVertical: 14,
     fontSize: 14,
@@ -367,24 +360,20 @@ const styles = StyleSheet.create({
     textAlign: 'right',
   },
   footer: {
-    gap: 12,
+    gap: spacing.md,
   },
   sendBtn: {
-    borderRadius: 18,
+    ...chrome.ambientShadow,
+    borderRadius: radius.lg,
     height: 64,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.4,
-    shadowRadius: 12,
-    elevation: 8,
   },
-  sendBtnText: { color: '#fff', fontSize: 16, fontWeight: '900', letterSpacing: 1.5 },
+  sendBtnText: { color: '#fff', ...typography.buttonLabel },
   skipBtn: {
     alignItems: 'center',
     paddingVertical: 12,
   },
-  skipBtnText: { color: '#475569', fontSize: 10, fontWeight: '700', letterSpacing: 1.5 },
+  skipBtnText: { ...typography.label, fontSize: 10, letterSpacing: 1.5 },
   dimmed: { opacity: 0.5 },
 });

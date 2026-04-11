@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { getLocalProfile, saveProfile } from '@/lib/profile-store';
 import { useTheme } from '@/lib/tokens';
+import { chrome, radius, spacing, typography } from '@/lib/design-system';
 
 const BLOOD_TYPES = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'unknown'] as const;
 type BloodType = typeof BLOOD_TYPES[number];
@@ -55,7 +56,7 @@ export default function ProfileScreen() {
         medical_notes: medicalNotes.trim() || null,
       });
       router.back();
-    } catch (e) {
+    } catch {
       Alert.alert('Error', 'Failed to save profile. Check connection.');
     } finally {
       setSaving(false);
@@ -80,7 +81,14 @@ export default function ProfileScreen() {
 
         <Field label="Display Name *" theme={theme}>
           <TextInput
-            style={[styles.input, { backgroundColor: theme.surface, color: theme.textSecondary }]}
+            style={[
+              styles.input,
+              {
+                backgroundColor: theme.surface,
+                color: theme.textSecondary,
+                borderColor: theme.borderSubtle,
+              },
+            ]}
             value={displayName}
             onChangeText={setDisplayName}
             placeholder="e.g. Alex Chen"
@@ -90,7 +98,14 @@ export default function ProfileScreen() {
 
         <Field label="Full Name" theme={theme}>
           <TextInput
-            style={[styles.input, { backgroundColor: theme.surface, color: theme.textSecondary }]}
+            style={[
+              styles.input,
+              {
+                backgroundColor: theme.surface,
+                color: theme.textSecondary,
+                borderColor: theme.borderSubtle,
+              },
+            ]}
             value={fullName}
             onChangeText={setFullName}
             placeholder="For official records"
@@ -100,7 +115,14 @@ export default function ProfileScreen() {
 
         <Field label="Phone" theme={theme}>
           <TextInput
-            style={[styles.input, { backgroundColor: theme.surface, color: theme.textSecondary }]}
+            style={[
+              styles.input,
+              {
+                backgroundColor: theme.surface,
+                color: theme.textSecondary,
+                borderColor: theme.borderSubtle,
+              },
+            ]}
             value={phone}
             onChangeText={setPhone}
             placeholder="+1 555 000 0000"
@@ -115,9 +137,15 @@ export default function ProfileScreen() {
               <TouchableOpacity
                 key={bt}
                 style={[
-                  styles.btBtn, 
-                  { borderColor: theme.border },
-                  bloodType === bt && { backgroundColor: theme.primary, borderColor: theme.primary }
+                  styles.btBtn,
+                  {
+                    borderColor: theme.borderSubtle,
+                    backgroundColor: theme.surface,
+                  },
+                  bloodType === bt && {
+                    backgroundColor: theme.primary,
+                    borderColor: theme.primary,
+                  },
                 ]}
                 onPress={() => setBloodType(prev => (prev === bt ? '' : bt))}
               >
@@ -135,7 +163,15 @@ export default function ProfileScreen() {
 
         <Field label="Medical Notes" theme={theme}>
           <TextInput
-            style={[styles.input, styles.inputMultiline, { backgroundColor: theme.surface, color: theme.textSecondary }]}
+            style={[
+              styles.input,
+              styles.inputMultiline,
+              {
+                backgroundColor: theme.surface,
+                color: theme.textSecondary,
+                borderColor: theme.borderSubtle,
+              },
+            ]}
             value={medicalNotes}
             onChangeText={setMedicalNotes}
             placeholder="Allergies, conditions, medications…"
@@ -176,19 +212,19 @@ function Field({ label, theme, children }: { label: string; theme: any; children
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  container: { padding: 20, paddingTop: 24, paddingBottom: 40 },
-  title: { fontSize: 26, fontWeight: '700', marginBottom: 6 },
-  subtitle: { fontSize: 13, marginBottom: 28, lineHeight: 20 },
-  field: { marginBottom: 18 },
-  fieldLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-    marginBottom: 8,
+  container: {
+    padding: spacing.xl,
+    paddingTop: spacing.xxl,
+    paddingBottom: 40,
   },
+  title: { ...typography.screenTitle, marginBottom: 6 },
+  subtitle: { fontSize: 13, marginBottom: 28, lineHeight: 20 },
+  field: { marginBottom: spacing.lg },
+  fieldLabel: { ...typography.label, marginBottom: spacing.sm },
   input: {
-    borderRadius: 12,
+    ...chrome.ambientShadow,
+    borderRadius: radius.md,
+    borderWidth: chrome.cardBorderWidth,
     padding: 14,
     fontSize: 15,
   },
@@ -196,24 +232,24 @@ const styles = StyleSheet.create({
   bloodTypeGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: spacing.sm,
   },
   btBtn: {
-    borderRadius: 8,
-    borderWidth: 1.5,
+    borderRadius: radius.md,
+    borderWidth: chrome.cardBorderWidth,
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
   btBtnText: { fontSize: 13, fontWeight: '600' },
   saveBtn: {
-    borderRadius: 16,
+    borderRadius: radius.lg,
     height: 56,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 12,
     marginTop: 8,
   },
-  saveBtnText: { color: '#fff', fontSize: 16, fontWeight: '800', letterSpacing: 1.5 },
+  saveBtnText: { color: '#fff', ...typography.buttonLabel },
   skipBtn: { alignItems: 'center', paddingVertical: 12 },
   skipBtnText: { fontSize: 13 },
   dimmed: { opacity: 0.4 },

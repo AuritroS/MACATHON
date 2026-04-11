@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import { darkTheme, lightTheme } from '@/lib/tokens';
+import { fontFamilies } from '@/lib/design-system';
 
 // Colors keyed by color scheme — consumed by _layout.tsx via useColorScheme()
 export const Colors = {
@@ -26,21 +27,21 @@ export { useTheme } from '@/lib/tokens';
 
 export const Fonts = Platform.select({
   ios: {
-    sans:    'system-ui',
+    sans:    fontFamilies?.body ?? 'System',
     serif:   'ui-serif',
-    rounded: 'ui-rounded',
-    mono:    'ui-monospace',
+    rounded: fontFamilies?.headline ?? 'System',
+    mono:    fontFamilies?.mono ?? 'Menlo',
   },
   default: {
-    sans:    'normal',
+    sans:    fontFamilies?.body ?? 'normal',
     serif:   'serif',
-    rounded: 'normal',
-    mono:    'monospace',
+    rounded: fontFamilies?.headline ?? 'normal',
+    mono:    fontFamilies?.mono ?? 'monospace',
   },
   web: {
-    sans:    "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+    sans:    "Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
     serif:   "Georgia, 'Times New Roman', serif",
-    rounded: "'SF Pro Rounded', 'Hiragino Maru Gothic ProN', Meiryo, 'MS PGothic', sans-serif",
+    rounded: "'Space Grotesk', 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', Meiryo, 'MS PGothic', sans-serif",
     mono:    "SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace",
   },
 });

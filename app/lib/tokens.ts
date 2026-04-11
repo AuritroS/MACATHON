@@ -101,6 +101,8 @@ export interface Theme {
   mapOverlayEnd: string;
 }
 
+export type ThemeName = 'light' | 'dark';
+
 export const darkTheme: Theme = {
   bg: palette.grey900,
   surfaceLow: palette.grey850,
@@ -160,8 +162,17 @@ export const forceTheme: 'light' | 'dark' | null = 'dark';
 
 import { useColorScheme } from 'react-native';
 
+export function resolveThemeName(
+  scheme?: 'light' | 'dark' | null,
+): ThemeName {
+  return forceTheme ?? (scheme === 'light' ? 'light' : 'dark');
+}
+
+export function getTheme(themeName: ThemeName): Theme {
+  return themeName === 'dark' ? darkTheme : lightTheme;
+}
+
 export function useTheme(): Theme {
   const scheme = useColorScheme();
-  const resolved = forceTheme ?? scheme;
-  return resolved === 'dark' ? darkTheme : lightTheme;
+  return getTheme(resolveThemeName(scheme));
 }

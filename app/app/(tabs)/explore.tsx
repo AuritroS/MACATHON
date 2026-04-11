@@ -15,6 +15,8 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import type * as GeoJSON from "geojson";
 import { supabase } from "@/lib/supabase";
+import { darkTheme, useTheme } from "@/lib/tokens";
+import { chrome, radius, spacing, typography } from "@/lib/design-system";
 import {
   buildEarthquakeDetailModel,
   buildEonetDetailModel,
@@ -419,6 +421,7 @@ function DetailSheet({
 }
 
 export default function DashboardScreen() {
+  const theme = useTheme();
   const [packets, setPackets] = useState<EmergencyPacket[]>([]);
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState<"map" | "list">("map");
@@ -468,7 +471,7 @@ export default function DashboardScreen() {
   const [trayOpen, setTrayOpen] = useState(false);
   const trayAnim = useRef(new Animated.Value(0)).current;
 
-  function openTray() {
+  const openTray = useCallback(() => {
     clearDetailSelection();
     setTrayOpen(true);
     Animated.timing(trayAnim, {
@@ -476,15 +479,15 @@ export default function DashboardScreen() {
       duration: 160,
       useNativeDriver: true,
     }).start();
-  }
+  }, [clearDetailSelection, trayAnim]);
 
-  function closeTray() {
+  const closeTray = useCallback(() => {
     Animated.timing(trayAnim, {
       toValue: 0,
       duration: 120,
       useNativeDriver: true,
     }).start(() => setTrayOpen(false));
-  }
+  }, [trayAnim]);
 
   function toggleLayer(id: string) {
     setLayerVisibility((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -705,7 +708,7 @@ export default function DashboardScreen() {
       setEqSelected(props);
       showDetail();
     },
-    [showDetail],
+    [closeTray, showDetail],
   );
 
   const selectGdacsEvent = useCallback(
@@ -718,7 +721,7 @@ export default function DashboardScreen() {
       setGdacsSelected(event);
       showDetail();
     },
-    [showDetail],
+    [closeTray, showDetail],
   );
 
   const selectFire = useCallback(
@@ -731,7 +734,7 @@ export default function DashboardScreen() {
       setFireSelected(fire);
       showDetail();
     },
-    [showDetail],
+    [closeTray, showDetail],
   );
 
   const selectEonetEvent = useCallback(
@@ -744,7 +747,7 @@ export default function DashboardScreen() {
       setEonetSelected(event);
       showDetail();
     },
-    [showDetail],
+    [closeTray, showDetail],
   );
 
   // ── Supabase realtime ─────────────────────────────────────────────────
@@ -833,7 +836,7 @@ export default function DashboardScreen() {
         cameraRef.current?.flyTo([packet.lng, packet.lat], 600);
       }
     },
-    [showDetail],
+    [closeTray, showDetail],
   );
   const detailTranslateY = detailAnim.interpolate({
     inputRange: [0, 1],
@@ -866,9 +869,10 @@ export default function DashboardScreen() {
             : null;
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]}>
+      <View style={styles.container}>
       {loading ? (
-        <ActivityIndicator color="#60a5fa" style={{ flex: 1 }} />
+        <ActivityIndicator color={theme.primary} style={{ flex: 1 }} />
       ) : viewMode === "list" ? (
         /* ── List ── */
         <FlatList
@@ -906,7 +910,9 @@ export default function DashboardScreen() {
             </TouchableOpacity>
           )}
           ListEmptyComponent={
-            <Text style={styles.empty}>No emergency reports yet</Text>
+            <Text style={[styles.empty, { color: theme.textFaint }]}>
+              No emergency reports yet
+            </Text>
           }
         />
       ) : (
@@ -1430,11 +1436,13 @@ export default function DashboardScreen() {
           )}
         </View>
       )}
-    </View>
+      </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  safe: { flex: 1 },
   container: { flex: 1, backgroundColor: "#0c0e12" },
 
   mapContainer: { flex: 1 },
@@ -1451,25 +1459,23 @@ const styles = StyleSheet.create({
   mapStatusPill: {
     alignSelf: "flex-start",
     minHeight: 40,
-    borderRadius: 12,
+    borderRadius: radius.md,
     backgroundColor: "rgba(7,9,13,0.84)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.05)",
+    borderWidth: chrome.cardBorderWidth,
+    borderColor: darkTheme.borderSubtle,
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
   mapStatusLabel: {
-    color: "#64748b",
-    fontSize: 9,
-    fontWeight: "700",
-    textTransform: "uppercase",
-    letterSpacing: 0.8,
+    color: darkTheme.textFaint,
+    ...typography.label,
     marginBottom: 2,
   },
   mapStatusValue: {
-    color: "#f6f6fc",
+    color: darkTheme.textPrimary,
+    ...typography.bodyStrong,
     fontSize: 11,
-    fontWeight: "700",
+    lineHeight: 14,
   },
 
   // ── No-GPS badge ────────────────────────────────────────────────────────
@@ -1478,11 +1484,11 @@ const styles = StyleSheet.create({
     top: 74,
     left: 12,
     backgroundColor: "rgba(7,9,13,0.82)",
-    borderRadius: 8,
+    borderRadius: radius.sm,
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
-  noGpsText: { color: "#94a3b8", fontSize: 10 },
+  noGpsText: { color: darkTheme.textMuted, fontSize: 10 },
 
   // ── Layer tray ──────────────────────────────────────────────────────────
   trayBtn: {
@@ -1491,12 +1497,12 @@ const styles = StyleSheet.create({
     bottom: 152,
     width: 42,
     height: 42,
-    borderRadius: 12,
+    borderRadius: radius.md,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "rgba(7,9,13,0.9)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.05)",
+    borderWidth: chrome.cardBorderWidth,
+    borderColor: darkTheme.borderSubtle,
   },
   trayBtnOpen: {
     borderColor: "rgba(106,178,255,0.45)",
@@ -1504,7 +1510,7 @@ const styles = StyleSheet.create({
   },
   trayBtnIcon: { fontSize: 16, color: "#64748b" },
   trayBtnIconOpen: { color: "#60a5fa" },
-  trayBtnLabel: { fontSize: 11, fontWeight: "600", color: "#64748b" },
+  trayBtnLabel: { fontSize: 11, fontWeight: "600", color: darkTheme.textFaint },
   trayBtnLabelOpen: { color: "#93c5fd" },
 
   trayPanel: {
@@ -1513,22 +1519,16 @@ const styles = StyleSheet.create({
     bottom: 204,
     width: 180,
     backgroundColor: "rgba(17,19,24,0.96)",
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.05)",
+    borderRadius: radius.lg,
+    borderWidth: chrome.cardBorderWidth,
+    borderColor: darkTheme.borderSubtle,
     paddingVertical: 10,
     paddingHorizontal: 6,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.4,
-    shadowRadius: 18,
-    elevation: 12,
+    ...chrome.ambientShadow,
   },
   trayPanelTitle: {
-    color: "#64748b",
-    fontSize: 9,
-    fontWeight: "700",
-    letterSpacing: 1,
+    color: darkTheme.textFaint,
+    ...typography.label,
     paddingHorizontal: 12,
     paddingBottom: 6,
   },
@@ -1540,15 +1540,15 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   trayRowDot: { width: 5, height: 5, borderRadius: 5 },
-  trayRowLabel: { flex: 1, color: "#e2e8f0", fontSize: 10, fontWeight: "500" },
-  trayRowLabelOff: { color: "#475569" },
+  trayRowLabel: { flex: 1, color: darkTheme.textSecondary, fontSize: 10, fontWeight: "500" },
+  trayRowLabelOff: { color: darkTheme.textDisabled },
 
   trayPill: {
     width: 30,
     height: 15,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: darkTheme.border,
     backgroundColor: "rgba(51,65,85,0.4)",
     flexDirection: "row",
     alignItems: "center",
@@ -1558,7 +1558,7 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 7,
-    backgroundColor: "#334155",
+    backgroundColor: darkTheme.border,
   },
 
   // ── Locate button ────────────────────────────────────────────────────────
@@ -1568,10 +1568,10 @@ const styles = StyleSheet.create({
     bottom: 100,
     width: 42,
     height: 42,
-    borderRadius: 12,
+    borderRadius: radius.md,
     backgroundColor: "rgba(7,9,13,0.9)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.05)",
+    borderWidth: chrome.cardBorderWidth,
+    borderColor: darkTheme.borderSubtle,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -1606,18 +1606,14 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    paddingHorizontal: 12,
+    paddingHorizontal: spacing.md,
     paddingBottom: 82,
   },
   detailCard: {
     backgroundColor: "rgba(17,19,24,0.96)",
-    borderRadius: 20,
+    borderRadius: radius.xl,
     padding: 14,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: -6 },
-    shadowOpacity: 0.35,
-    shadowRadius: 16,
-    elevation: 10,
+    ...chrome.ambientShadow,
   },
   detailHeader: {
     flexDirection: "row",
@@ -1628,13 +1624,11 @@ const styles = StyleSheet.create({
   detailTitleBlock: { flex: 1, gap: 2 },
   // tier-3 metadata — barely visible
   detailEyebrow: {
+    ...typography.label,
     fontSize: 8,
-    fontWeight: "700",
-    letterSpacing: 0.7,
-    textTransform: "uppercase",
   },
   detailSourceDetail: {
-    color: "#475569",
+    color: darkTheme.textDisabled,
     fontSize: 8,
     fontWeight: "600",
     textTransform: "uppercase",
@@ -1648,14 +1642,14 @@ const styles = StyleSheet.create({
   },
   // tier-1 — primary info, clear and bold
   detailName: {
-    color: "#f1f5f9",
+    color: darkTheme.textPrimary,
     fontSize: 15,
     fontWeight: "700",
     flexShrink: 1,
     lineHeight: 18,
   },
-  closeBtn: { color: "#475569", fontSize: 14, paddingLeft: 10 },
-  badge: { borderRadius: 5, paddingHorizontal: 7, paddingVertical: 2 },
+  closeBtn: { color: darkTheme.textDisabled, fontSize: 14, paddingLeft: 10 },
+  badge: { borderRadius: radius.sm, paddingHorizontal: 7, paddingVertical: 2 },
   badgeText: { color: "#fff", fontWeight: "700", fontSize: 9 },
   detailBadgeRow: {
     flexDirection: "row",
@@ -1669,15 +1663,15 @@ const styles = StyleSheet.create({
     gap: 5,
     paddingHorizontal: 7,
     paddingVertical: 3,
-    borderRadius: 999,
-    borderWidth: 1,
+    borderRadius: radius.pill,
+    borderWidth: chrome.cardBorderWidth,
   },
   softBadgeDot: { width: 6, height: 6, borderRadius: 3 },
   // tier-2 — hazard label pill
   softBadgeText: { fontSize: 8, fontWeight: "600" },
   // tier-2 — body summary, readable but subordinate
   detailSummary: {
-    color: "#64748b",
+    color: darkTheme.textFaint,
     fontSize: 10,
     lineHeight: 16,
     marginBottom: 6,
@@ -1707,39 +1701,38 @@ const styles = StyleSheet.create({
   },
   detailFieldCard: {
     width: "47%",
-    borderRadius: 10,
+    borderRadius: radius.sm,
     paddingHorizontal: 8,
     paddingVertical: 6,
     backgroundColor: "rgba(255,255,255,0.03)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.05)",
+    borderWidth: chrome.cardBorderWidth,
+    borderColor: darkTheme.borderSubtle,
   },
   detailItem: { minWidth: "45%", gap: 1 },
   detailItemWide: { width: "100%", gap: 1 },
   // tier-3 — field labels, very muted
   detailLabel: {
-    color: "#334155",
+    color: darkTheme.border,
+    ...typography.label,
     fontSize: 8,
-    fontWeight: "700",
-    letterSpacing: 0.4,
-    textTransform: "uppercase",
+    lineHeight: 10,
     marginBottom: 2,
   },
   // tier-2 — regular field values
-  detailValue: { color: "#94a3b8", fontSize: 11, lineHeight: 15 },
+  detailValue: { color: darkTheme.textMuted, fontSize: 11, lineHeight: 15 },
   // tier-1 — emphasized field values (magnitude, status)
-  detailValueHero: { color: "#f1f5f9", fontSize: 12, fontWeight: "600" },
-  detailValueStrong: { color: "#cbd5e1", fontSize: 10, fontWeight: "600" },
+  detailValueHero: { color: darkTheme.textPrimary, fontSize: 12, fontWeight: "600" },
+  detailValueStrong: { color: darkTheme.textSecondary, fontSize: 10, fontWeight: "600" },
   detailNote: {
-    color: "#475569",
+    color: darkTheme.textDisabled,
     fontSize: 10,
     fontStyle: "italic",
     marginTop: 4,
   },
-  detailRelayed: { color: "#334155", fontSize: 9, marginTop: 3 },
+  detailRelayed: { color: darkTheme.border, fontSize: 9, marginTop: 3 },
   detailLink: {
     marginTop: 6,
-    color: "#60a5fa",
+    color: darkTheme.primary,
     fontSize: 9,
     fontWeight: "700",
     textTransform: "uppercase",
@@ -1747,11 +1740,13 @@ const styles = StyleSheet.create({
   },
 
   // ── List view ─────────────────────────────────────────────────────────────
-  list: { paddingHorizontal: 20, paddingBottom: 32, paddingTop: 8 },
+  list: { paddingHorizontal: spacing.xl, paddingBottom: spacing.xxxl, paddingTop: spacing.sm },
   card: {
-    backgroundColor: "#1e293b",
-    borderRadius: 14,
-    padding: 16,
+    backgroundColor: darkTheme.surface,
+    borderRadius: radius.md,
+    borderWidth: chrome.cardBorderWidth,
+    borderColor: darkTheme.borderSubtle,
+    padding: spacing.lg,
     marginBottom: 10,
   },
   cardTop: {
@@ -1760,8 +1755,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 8,
   },
-  cardName: { color: "#f1f5f9", fontSize: 13, fontWeight: "600", flex: 1 },
+  cardName: { color: darkTheme.textPrimary, fontSize: 13, fontWeight: "600", flex: 1 },
   cardMeta: { flexDirection: "row", gap: 12 },
-  meta: { color: "#64748b", fontSize: 11 },
-  empty: { color: "#475569", fontSize: 13, textAlign: "center", marginTop: 60 },
+  meta: { color: darkTheme.textFaint, fontSize: 11 },
+  empty: { fontSize: 13, textAlign: "center", marginTop: 60 },
 });
