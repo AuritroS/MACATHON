@@ -121,6 +121,12 @@ interface Props {
   onSelect: (p: EmergencyPacket) => void;
   onHazardFocus?: (model: HazardPopupModel | null) => void;
   onContextChange?: (context: MapContext | null) => void;
+  locationFilter?: {
+    lat: number;
+    lng: number;
+    label: string;
+    radiusKm: number;
+  } | null;
 }
 
 export interface MapContext {
@@ -361,6 +367,7 @@ export default function DashboardMap({
   onSelect,
   onHazardFocus,
   onContextChange,
+  locationFilter,
 }: Props) {
   const mapRef = useRef<MapRef>(null);
   const skipNextSelectionFlyRef = useRef(true);
@@ -1064,6 +1071,46 @@ export default function DashboardMap({
         )}
 
         {/* ── Emergency packet markers ───────────────────────────────── */}
+        {locationFilter ? (
+          <Source
+            id="location-filter-radius"
+            type="geojson"
+            data={{
+              type: "FeatureCollection",
+              features: [
+                {
+                  type: "Feature",
+                  geometry: makeGeodesicCircle(
+                    locationFilter.lng,
+                    locationFilter.lat,
+                    locationFilter.radiusKm,
+                  ),
+                  properties: {},
+                },
+              ],
+            }}
+          >
+            <Layer
+              id="location-filter-fill"
+              type="fill"
+              paint={{
+                "fill-color": "#6ab2ff",
+                "fill-opacity": 0.08,
+              }}
+            />
+            <Layer
+              id="location-filter-outline"
+              type="line"
+              paint={{
+                "line-color": "#6ab2ff",
+                "line-width": 2,
+                "line-opacity": 0.7,
+                "line-dasharray": [2, 2],
+              }}
+            />
+          </Source>
+        ) : null}
+
         {withCoords.map((packet) => {
           const isSelected = selected?.id === packet.id;
           const color = statusColor(packet.status);
@@ -1127,6 +1174,26 @@ export default function DashboardMap({
             </Marker>
           );
         })}
+
+        {locationFilter ? (
+          <Marker
+            longitude={locationFilter.lng}
+            latitude={locationFilter.lat}
+            anchor="center"
+          >
+            <div
+              style={{
+                width: 14,
+                height: 14,
+                borderRadius: "50%",
+                backgroundColor: "#6ab2ff",
+                border: "2px solid white",
+                boxShadow: "0 0 0 6px rgba(106,178,255,0.18), 0 6px 16px rgba(0,0,0,0.45)",
+              }}
+              title={`${locationFilter.label} • ${locationFilter.radiusKm} km`}
+            />
+          </Marker>
+        ) : null}
       </Map>
 
       {/* ── Layer toggles (top-left, flex row) ──────────────────────────── */}
