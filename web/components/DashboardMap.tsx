@@ -7,6 +7,7 @@ import { EmergencyPacket, statusColor } from '@/lib/types';
 
 const USGS_URL =
   'https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=now-24hours&minmagnitude=2.5';
+const GDACS_URL = 'https://www.gdacs.org/gdacsapi/api/Events/geteventlist/EVENTS4APP';
 
 interface EqProperties {
   mag: number;
@@ -20,6 +21,46 @@ interface EqPopupState {
   latitude: number;
   properties: EqProperties;
 }
+
+interface GdacsProperties {
+  eventtype?: string;
+  eventid?: number;
+  episodeid?: number;
+  name?: string;
+  description?: string;
+  country?: string;
+  source?: string;
+  alertlevel?: string;
+  fromdate?: string;
+  todate?: string;
+  url?: {
+    geometry?: string;
+    report?: string;
+    details?: string;
+  };
+  severitydata?: {
+    severity?: number;
+    severitytext?: string;
+    severityunit?: string;
+  };
+  hazardKind?: HazardKind;
+}
+
+interface GdacsPopupState {
+  longitude: number;
+  latitude: number;
+  properties: GdacsProperties;
+}
+
+type HazardKind =
+  | 'earthquake'
+  | 'tsunami'
+  | 'flood'
+  | 'storm'
+  | 'wildfire'
+  | 'volcano'
+  | 'drought'
+  | 'unknown';
 
 interface Props {
   packets: EmergencyPacket[];
@@ -62,14 +103,116 @@ function makeGeodesicCircle(
   return { type: 'Polygon', coordinates: [coords] };
 }
 
+function getHazardKindFromGdacsEventType(eventType?: string): HazardKind {
+  switch (eventType) {
+    case 'EQ':
+      return 'earthquake';
+    case 'TS':
+      return 'tsunami';
+    case 'FL':
+      return 'flood';
+    case 'TC':
+      return 'storm';
+    case 'WF':
+      return 'wildfire';
+    case 'VO':
+      return 'volcano';
+    case 'DR':
+      return 'drought';
+    default:
+      return 'unknown';
+  }
+}
+
+function getHazardColor(kind: HazardKind): string {
+  switch (kind) {
+    case 'earthquake':
+      return '#f59e0b';
+    case 'tsunami':
+      return '#06b6d4';
+    case 'flood':
+      return '#3b82f6';
+    case 'storm':
+      return '#f97316';
+    case 'wildfire':
+      return '#ef4444';
+    case 'volcano':
+      return '#d946ef';
+    case 'drought':
+      return '#ca8a04';
+    default:
+      return '#94a3b8';
+  }
+}
+
+function getEqColor(mag: number): string {
+  if (mag >= 6) return '#ef4444';
+  if (mag >= 4) return '#f59e0b';
+  return '#facc15';
+}
+
+function getGdacsSeverityRadius(alertLevel?: string): number {
+  if (alertLevel === 'Red') return 10;
+  if (alertLevel === 'Orange') return 8;
+  if (alertLevel === 'Green') return 6;
+  return 5;
+}
+
+function popupCardStyle(minWidth: number): React.CSSProperties {
+  return {
+    fontFamily: 'system-ui, sans-serif',
+    minWidth,
+    padding: '10px 12px',
+    background:
+      'linear-gradient(180deg, rgba(255,255,255,0.78) 0%, rgba(248,250,252,0.72) 100%)',
+    backdropFilter: 'blur(10px)',
+    WebkitBackdropFilter: 'blur(10px)',
+    borderRadius: 14,
+    border: '1px solid rgba(148,163,184,0.28)',
+    boxShadow: '0 10px 28px rgba(15,23,42,0.16)',
+  };
+}
+
+function popupLabelStyle(): React.CSSProperties {
+  return {
+    fontSize: 10,
+    color: '#64748b',
+    fontWeight: 700,
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    marginBottom: 3,
+  };
+}
+
+function popupValueStyle(emphasis = false): React.CSSProperties {
+  return {
+    fontSize: emphasis ? 13 : 12,
+    color: '#0f172a',
+    fontWeight: emphasis ? 700 : 600,
+    lineHeight: 1.4,
+  };
+}
+
 export default function DashboardMap({ packets, selected, onSelect }: Props) {
   const mapRef = useRef<MapRef>(null);
+  const gdacsGeometryCacheRef = useRef<Record<string, GeoJSON.FeatureCollection | null>>({});
 
   // ── Earthquake layer ────────────────────────────────────────────────────
   const [eqVisible, setEqVisible] = useState(true);
   const [eqData, setEqData] = useState<GeoJSON.FeatureCollection | null>(null);
   const [eqRadiusData, setEqRadiusData] = useState<GeoJSON.FeatureCollection | null>(null);
   const [eqPopup, setEqPopup] = useState<EqPopupState | null>(null);
+
+  // ── GDACS global disasters layer ────────────────────────────────────────
+  const [gdacsVisible, setGdacsVisible] = useState(true);
+  const [gdacsData, setGdacsData] = useState<GeoJSON.FeatureCollection>({
+    type: 'FeatureCollection',
+    features: [],
+  });
+  const [gdacsPopup, setGdacsPopup] = useState<GdacsPopupState | null>(null);
+  const [gdacsGeometryData, setGdacsGeometryData] = useState<GeoJSON.FeatureCollection | null>(null);
+  const [gdacsGeometryKey, setGdacsGeometryKey] = useState<string | null>(null);
+  const [gdacsGeometryColor, setGdacsGeometryColor] = useState<string | null>(null);
 
   useEffect(() => {
     async function fetchQuakes() {
@@ -109,6 +252,42 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
 
     fetchQuakes();
     const timerId = setInterval(fetchQuakes, 60_000);
+    return () => clearInterval(timerId);
+  }, []);
+
+  useEffect(() => {
+    async function fetchGdacsEvents() {
+      try {
+        const res = await fetch(GDACS_URL);
+        if (!res.ok) return;
+
+        const json = await res.json();
+        const rawFeatures = Array.isArray(json.features) ? (json.features as GeoJSON.Feature[]) : [];
+        const features = rawFeatures
+          .filter(feature => {
+            const geometryType = feature.geometry?.type;
+            const props = feature.properties as GdacsProperties | undefined;
+            return geometryType === 'Point' && props?.eventtype !== 'EQ';
+          })
+          .slice(0, 100)
+          .map(feature => ({
+            ...feature,
+            properties: {
+              ...feature.properties,
+              hazardKind: getHazardKindFromGdacsEventType(
+                (feature.properties as GdacsProperties | undefined)?.eventtype,
+              ),
+            },
+          }));
+
+        setGdacsData({ type: 'FeatureCollection', features });
+      } catch {
+        // Non-critical layer — swallow fetch errors silently
+      }
+    }
+
+    fetchGdacsEvents();
+    const timerId = setInterval(fetchGdacsEvents, 300_000);
     return () => clearInterval(timerId);
   }, []);
 
@@ -155,7 +334,10 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
         initialViewState={{ longitude: 0, latitude: 20, zoom: 1.5 }}
         mapStyle="mapbox://styles/mapbox/dark-v11"
         style={{ width: '100%', height: '100%' }}
-        interactiveLayerIds={eqVisible ? ['earthquakes-circles'] : []}
+        interactiveLayerIds={[
+          ...(eqVisible ? ['earthquakes-circles'] : []),
+          ...(gdacsVisible ? ['gdacs-events-circles'] : []),
+        ]}
         onClick={e => {
           const feature = e.features?.[0];
           if (feature?.layer?.id === 'earthquakes-circles') {
@@ -165,12 +347,141 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
               latitude: coords[1],
               properties: feature.properties as EqProperties,
             });
+            setGdacsPopup(null);
+          } else if (feature?.layer?.id === 'gdacs-events-circles') {
+            const coords = (feature.geometry as GeoJSON.Point).coordinates;
+            const clickedProperties = feature.properties as GdacsProperties;
+            const matchingFeature = gdacsData.features.find(candidate => {
+              const candidateProps = candidate.properties as GdacsProperties | undefined;
+              return (
+                candidateProps?.eventid === clickedProperties.eventid &&
+                candidateProps?.episodeid === clickedProperties.episodeid
+              );
+            });
+            const properties =
+              (matchingFeature?.properties as GdacsProperties | undefined) ?? clickedProperties;
+            const hazardColor = getHazardColor(getHazardKindFromGdacsEventType(properties.eventtype));
+
+            setGdacsPopup({
+              longitude: coords[0],
+              latitude: coords[1],
+              properties,
+            });
+            setEqPopup(null);
+            setGdacsGeometryColor(hazardColor);
+
+            const geometryKey = `${properties.eventtype ?? 'unknown'}:${properties.eventid ?? 'unknown'}:${properties.episodeid ?? 'unknown'}`;
+            const geometryUrl = properties.url?.geometry;
+
+            if (gdacsGeometryKey === geometryKey && gdacsGeometryData) {
+              return;
+            }
+
+            const cachedGeometry = gdacsGeometryCacheRef.current[geometryKey];
+            if (cachedGeometry) {
+              setGdacsGeometryKey(geometryKey);
+              setGdacsGeometryData(cachedGeometry);
+              return;
+            }
+
+            if (geometryUrl) {
+              void fetch(geometryUrl)
+                .then(async res => {
+                  if (!res.ok) return null;
+                  return res.json();
+                })
+                .then(json => {
+                  if (!json) return;
+
+                  if (json.type === 'FeatureCollection' && Array.isArray(json.features)) {
+                    const featureCollection = json as GeoJSON.FeatureCollection;
+                    gdacsGeometryCacheRef.current[geometryKey] = featureCollection;
+                    setGdacsGeometryKey(geometryKey);
+                    setGdacsGeometryData(featureCollection);
+                    return;
+                  }
+
+                  if (json.type === 'Feature') {
+                    const featureCollection = {
+                      type: 'FeatureCollection',
+                      features: [json as GeoJSON.Feature],
+                    };
+                    gdacsGeometryCacheRef.current[geometryKey] = featureCollection;
+                    setGdacsGeometryKey(geometryKey);
+                    setGdacsGeometryData(featureCollection);
+                  }
+                })
+                .catch(() => {
+                  // Geometry is optional per event — ignore failures.
+                });
+            }
           } else {
             setEqPopup(null);
+            setGdacsPopup(null);
           }
         }}
       >
         <NavigationControl position="top-right" />
+
+        {/* ── GDACS event geometry (loaded on click when available) ───── */}
+        {gdacsGeometryData && gdacsVisible && (
+          <Source id="gdacs-geometry" type="geojson" data={gdacsGeometryData}>
+            <Layer
+              id="gdacs-geometry-fill"
+              type="fill"
+              paint={{
+                'fill-color': [
+                  'coalesce',
+                  ['get', 'color'],
+                  gdacsGeometryColor ?? getHazardColor('unknown'),
+                ] as unknown as string,
+                'fill-opacity': 0.18,
+              }}
+            />
+            <Layer
+              id="gdacs-geometry-outline"
+              type="line"
+              paint={{
+                'line-color': gdacsGeometryColor ?? getHazardColor('unknown'),
+                'line-width': 2,
+                'line-opacity': 0.85,
+              }}
+            />
+          </Source>
+        )}
+
+        {/* ── GDACS global disaster centroids ─────────────────────────── */}
+        {gdacsVisible && (
+          <Source id="gdacs-events" type="geojson" data={gdacsData}>
+            <Layer
+              id="gdacs-events-circles"
+              type="circle"
+              paint={{
+                'circle-radius': [
+                  'match', ['get', 'alertlevel'],
+                  'Red', 10,
+                  'Orange', 8,
+                  'Green', 6,
+                  5,
+                ] as unknown as number,
+                'circle-color': [
+                  'match', ['get', 'hazardKind'],
+                  'earthquake', getHazardColor('earthquake'),
+                  'tsunami', getHazardColor('tsunami'),
+                  'flood', getHazardColor('flood'),
+                  'storm', getHazardColor('storm'),
+                  'wildfire', getHazardColor('wildfire'),
+                  'volcano', getHazardColor('volcano'),
+                  'drought', getHazardColor('drought'),
+                  getHazardColor('unknown'),
+                ] as unknown as string,
+                'circle-opacity': 0.85,
+                'circle-stroke-width': 1.5,
+                'circle-stroke-color': 'rgba(15,23,42,0.9)',
+              }}
+            />
+          </Source>
+        )}
 
         {/* ── Earthquake radius fills (below epicenter dots) ──────────── */}
         {eqRadiusData && eqVisible && (
@@ -181,8 +492,8 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
               paint={{
                 'fill-color': [
                   'step', ['get', 'mag'],
-                  '#22c55e',    // < 4: green
-                  4, '#eab308', // 4–6: yellow
+                  '#facc15',    // < 4: yellow
+                  4, '#f59e0b', // 4–6: amber
                   6, '#ef4444', // > 6: red
                 ] as unknown as string,
                 'fill-opacity': [
@@ -199,8 +510,8 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
               paint={{
                 'line-color': [
                   'step', ['get', 'mag'],
-                  '#22c55e',
-                  4, '#eab308',
+                  '#facc15',
+                  4, '#f59e0b',
                   6, '#ef4444',
                 ] as unknown as string,
                 'line-opacity': [
@@ -229,8 +540,8 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
                 ] as unknown as number,
                 'circle-color': [
                   'step', ['get', 'mag'],
-                  '#22c55e',
-                  4, '#eab308',
+                  '#facc15',
+                  4, '#f59e0b',
                   6, '#ef4444',
                 ] as unknown as string,
                 'circle-opacity': [
@@ -254,8 +565,23 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
             onClose={() => setEqPopup(null)}
             closeOnClick={false}
             maxWidth="260px"
+            style={{ opacity: 0.94 }}
           >
             <EqPopupContent {...eqPopup.properties} />
+          </Popup>
+        )}
+
+        {/* ── GDACS click popup ───────────────────────────────────────── */}
+        {gdacsPopup && (
+          <Popup
+            longitude={gdacsPopup.longitude}
+            latitude={gdacsPopup.latitude}
+            onClose={() => setGdacsPopup(null)}
+            closeOnClick={false}
+            maxWidth="280px"
+            style={{ opacity: 0.94 }}
+          >
+            <GdacsPopupContent {...gdacsPopup.properties} />
           </Popup>
         )}
 
@@ -335,6 +661,51 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
         />
         Earthquakes
       </button>
+
+      <button
+        onClick={() => {
+          setGdacsVisible(v => {
+            if (v) {
+              setGdacsPopup(null);
+              setGdacsGeometryData(null);
+              setGdacsGeometryKey(null);
+              setGdacsGeometryColor(null);
+            }
+            return !v;
+          });
+        }}
+        style={{
+          position: 'absolute',
+          top: 10,
+          left: 122,
+          zIndex: 10,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+          padding: '6px 12px',
+          borderRadius: 8,
+          border: `1px solid ${gdacsVisible ? '#ef4444' : '#334155'}`,
+          backgroundColor: gdacsVisible ? 'rgba(239,68,68,0.15)' : 'rgba(15,23,42,0.85)',
+          color: gdacsVisible ? '#f87171' : '#64748b',
+          fontSize: 13,
+          fontWeight: 600,
+          cursor: 'pointer',
+          backdropFilter: 'blur(4px)',
+          transition: 'all 0.15s ease',
+        }}
+      >
+        <span
+          style={{
+            width: 8,
+            height: 8,
+            borderRadius: '50%',
+            backgroundColor: gdacsVisible ? '#ef4444' : '#334155',
+            display: 'inline-block',
+            flexShrink: 0,
+          }}
+        />
+        Global Disasters
+      </button>
     </div>
   );
 }
@@ -343,33 +714,160 @@ function EqPopupContent({ mag, place, depth, time }: EqProperties) {
   const date = new Date(time);
   const timeStr = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   const dateStr = date.toLocaleDateString([], { month: 'short', day: 'numeric' });
-  const magColor = mag >= 6 ? '#ef4444' : mag >= 4 ? '#eab308' : '#22c55e';
+  const magColor = getEqColor(mag);
   const radiusKm = Math.pow(10, 0.5 * mag);
 
   return (
-    <div style={{ fontFamily: 'system-ui, sans-serif', padding: '2px 4px', minWidth: 200 }}>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 8 }}>
-        <span style={{ fontSize: 22, fontWeight: 800, color: magColor }}>
+    <div style={popupCardStyle(220)}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 10 }}>
+        <div>
+          <div style={{ ...popupLabelStyle(), marginBottom: 6 }}>Earthquake</div>
+          <div style={{ fontSize: 14, color: '#0f172a', fontWeight: 800, lineHeight: 1.3, maxWidth: 180 }}>
+            {place}
+          </div>
+        </div>
+        <span style={{ fontSize: 24, fontWeight: 800, color: magColor, lineHeight: 1 }}>
           M{mag.toFixed(1)}
         </span>
-        <span style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>EARTHQUAKE</span>
       </div>
-      <div style={{ fontSize: 13, color: '#1e293b', marginBottom: 8, lineHeight: 1.4 }}>
-        {place}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        <div>
+          <div style={popupLabelStyle()}>Depth</div>
+          <div style={popupValueStyle(true)}>{depth.toFixed(1)} km</div>
+        </div>
+        <div>
+          <div style={popupLabelStyle()}>Time</div>
+          <div style={popupValueStyle()}>{timeStr} · {dateStr}</div>
+        </div>
+        <div>
+          <div style={popupLabelStyle()}>Impact Radius</div>
+          <div style={popupValueStyle()}>~{Math.round(radiusKm).toLocaleString()} km</div>
+        </div>
+        <div>
+          <div style={popupLabelStyle()}>Hazard</div>
+          <div style={{ ...popupValueStyle(), color: magColor }}>Seismic event</div>
+        </div>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+    </div>
+  );
+}
+
+function GdacsPopupContent({
+  alertlevel,
+  country,
+  eventtype,
+  fromdate,
+  name,
+  severitydata,
+  source,
+  todate,
+  url,
+}: GdacsProperties) {
+  const dateRangeText = (fromdate || todate)
+    ? `${fromdate
+      ? new Date(fromdate).toLocaleString([], {
+          month: 'short',
+          day: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        })
+      : 'Unknown'}${todate
+      ? ` -> ${new Date(todate).toLocaleString([], {
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })}`
+      : ''}`
+    : 'Unknown';
+  const hazardColor = getHazardColor(getHazardKindFromGdacsEventType(eventtype));
+  const severityRadius = getGdacsSeverityRadius(alertlevel);
+
+  return (
+    <div style={popupCardStyle(240)}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 10 }}>
         <div>
-          <div style={{ fontSize: 10, color: '#94a3b8', fontWeight: 700, letterSpacing: 0.5 }}>DEPTH</div>
-          <div style={{ fontSize: 13, color: '#334155', fontWeight: 600 }}>{depth.toFixed(1)} km</div>
+          <div style={{ ...popupLabelStyle(), marginBottom: 6 }}>Global Disaster</div>
+          <div style={{ fontSize: 14, color: '#0f172a', fontWeight: 800, lineHeight: 1.3, maxWidth: 190 }}>
+            {name ?? 'Unnamed disaster event'}
+          </div>
+        </div>
+        <div
+          style={{
+            minWidth: 56,
+            padding: '5px 8px',
+            borderRadius: 999,
+            backgroundColor: `${hazardColor}22`,
+            border: `1px solid ${hazardColor}44`,
+            textAlign: 'center',
+          }}
+        >
+          <div style={{ fontSize: 10, color: '#64748b', fontWeight: 700, letterSpacing: 0.6, textTransform: 'uppercase' }}>
+            Severity
+          </div>
+          <div style={{ fontSize: 12, color: hazardColor, fontWeight: 800 }}>
+            {alertlevel ?? 'Info'}
+          </div>
+        </div>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+        <span
+          style={{
+            width: severityRadius,
+            height: severityRadius,
+            borderRadius: '50%',
+            backgroundColor: hazardColor,
+            display: 'inline-block',
+            boxShadow: `0 0 0 4px ${hazardColor}22`,
+          }}
+        />
+        <span style={{ fontSize: 12, color: '#334155', fontWeight: 700 }}>
+          {eventtype ?? 'Unknown'} hazard
+        </span>
+      </div>
+      <div style={{ display: 'grid', gap: 10 }}>
+        <div>
+          <div style={popupLabelStyle()}>Country</div>
+          <div style={popupValueStyle(true)}>
+            {country ?? 'Unknown'}
+          </div>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+          <div>
+            <div style={popupLabelStyle()}>Source</div>
+            <div style={popupValueStyle()}>
+              {source ?? 'Unknown'}
+            </div>
+          </div>
+          <div>
+            <div style={popupLabelStyle()}>Time</div>
+            <div style={popupValueStyle()}>
+              {dateRangeText}
+            </div>
+          </div>
         </div>
         <div>
-          <div style={{ fontSize: 10, color: '#94a3b8', fontWeight: 700, letterSpacing: 0.5 }}>TIME</div>
-          <div style={{ fontSize: 13, color: '#334155', fontWeight: 600 }}>{timeStr} · {dateStr}</div>
+          <div style={popupLabelStyle()}>Detail</div>
+          <div style={popupValueStyle()}>
+            {severitydata?.severitytext ?? 'Unknown'}
+          </div>
         </div>
-        <div>
-          <div style={{ fontSize: 10, color: '#94a3b8', fontWeight: 700, letterSpacing: 0.5 }}>RADIUS</div>
-          <div style={{ fontSize: 13, color: '#334155', fontWeight: 600 }}>~{Math.round(radiusKm).toLocaleString()} km</div>
-        </div>
+        {url?.report && (
+          <a
+            href={url.report}
+            target="_blank"
+            rel="noreferrer"
+            style={{
+              fontSize: 12,
+              color: '#2563eb',
+              fontWeight: 700,
+              textDecoration: 'none',
+              marginTop: 2,
+            }}
+          >
+            View GDACS report
+          </a>
+        )}
       </div>
     </div>
   );

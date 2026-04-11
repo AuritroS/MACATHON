@@ -19,6 +19,8 @@ MapboxGL.setAccessToken(process.env.EXPO_PUBLIC_MAPBOX_TOKEN ?? "");
 
 const USGS_URL =
   "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=now-24hours&minmagnitude=2.5";
+const GDACS_URL =
+  "https://www.gdacs.org/gdacsapi/api/Events/geteventlist/EVENTS4APP";
 
 // ── Layer registry ────────────────────────────────────────────────────────
 // Add future layers here; the tray renders rows automatically.
@@ -28,8 +30,19 @@ interface LayerConfig {
   color: string;
 }
 const LAYER_CONFIGS: LayerConfig[] = [
-  { id: "earthquakes", label: "Earthquakes", color: "#f97316" },
+  { id: "earthquakes", label: "Earthquakes", color: "#f59e0b" },
+  { id: "gdacs", label: "Global Disasters", color: "#ef4444" },
 ];
+
+type HazardKind =
+  | "earthquake"
+  | "tsunami"
+  | "flood"
+  | "storm"
+  | "wildfire"
+  | "volcano"
+  | "drought"
+  | "unknown";
 
 function makeGeodesicCircle(
   lng: number,
@@ -81,6 +94,99 @@ interface EqProperties {
   place: string;
   time: number;
   depth: number;
+}
+
+interface GdacsProperties {
+  eventtype?: string;
+  eventid?: number;
+  episodeid?: number;
+  name?: string;
+  country?: string;
+  source?: string;
+  alertlevel?: string;
+  fromdate?: string;
+  todate?: string;
+  hazardKind?: HazardKind;
+  url?: {
+    geometry?: string;
+    report?: string;
+    details?: string;
+  };
+  severitydata?: {
+    severity?: number;
+    severitytext?: string;
+    severityunit?: string;
+  };
+}
+
+function getHazardKindFromGdacsEventType(eventType?: string): HazardKind {
+  switch (eventType) {
+    case "EQ":
+      return "earthquake";
+    case "TS":
+      return "tsunami";
+    case "FL":
+      return "flood";
+    case "TC":
+      return "storm";
+    case "WF":
+      return "wildfire";
+    case "VO":
+      return "volcano";
+    case "DR":
+      return "drought";
+    default:
+      return "unknown";
+  }
+}
+
+function getHazardColor(kind: HazardKind): string {
+  switch (kind) {
+    case "earthquake":
+      return "#f59e0b";
+    case "tsunami":
+      return "#06b6d4";
+    case "flood":
+      return "#3b82f6";
+    case "storm":
+      return "#f97316";
+    case "wildfire":
+      return "#ef4444";
+    case "volcano":
+      return "#d946ef";
+    case "drought":
+      return "#ca8a04";
+    default:
+      return "#94a3b8";
+  }
+}
+
+function getEqColor(mag: number): string {
+  if (mag >= 6) return "#ef4444";
+  if (mag >= 4) return "#f59e0b";
+  return "#facc15";
+}
+
+function getGdacsSeverityRadius(alertLevel?: string): number {
+  if (alertLevel === "Red") return 10;
+  if (alertLevel === "Orange") return 8;
+  if (alertLevel === "Green") return 6;
+  return 5;
+}
+
+function normalizeGdacsGeometry(
+  input: GeoJSON.FeatureCollection | GeoJSON.Feature,
+): GeoJSON.FeatureCollection | null {
+  const features =
+    input.type === "FeatureCollection" ? input.features : [input];
+
+  const areaFeatures = features.filter((feature) => {
+    const geometryType = feature.geometry?.type;
+    return geometryType === "Polygon" || geometryType === "MultiPolygon";
+  });
+
+  if (areaFeatures.length === 0) return null;
+  return { type: "FeatureCollection", features: areaFeatures };
 }
 
 function statusColor(status: string): string {
@@ -170,8 +276,7 @@ function PacketCard({
 }
 
 function EqCard({ eq, onClose }: { eq: EqProperties; onClose: () => void }) {
-  const magColor =
-    eq.mag >= 6 ? "#ef4444" : eq.mag >= 4 ? "#eab308" : "#22c55e";
+  const magColor = getEqColor(eq.mag);
   const radiusKm = Math.pow(10, 0.5 * eq.mag);
   const date = new Date(eq.time);
   const timeStr = date.toLocaleTimeString([], {
@@ -233,6 +338,119 @@ function EqCard({ eq, onClose }: { eq: EqProperties; onClose: () => void }) {
   );
 }
 
+function GdacsCard({
+  event,
+  onClose,
+}: {
+  event: GdacsProperties;
+  onClose: () => void;
+}) {
+  const hazardColor = getHazardColor(
+    getHazardKindFromGdacsEventType(event.eventtype),
+  );
+  const severityRadius = getGdacsSeverityRadius(event.alertlevel);
+  const dateRangeText =
+    event.fromdate || event.todate
+      ? `${event.fromdate
+          ? new Date(event.fromdate).toLocaleString([], {
+              month: "short",
+              day: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+            })
+          : "Unknown"}${
+          event.todate
+            ? ` -> ${new Date(event.todate).toLocaleString([], {
+                month: "short",
+                day: "numeric",
+                hour: "2-digit",
+                minute: "2-digit",
+              })}`
+            : ""
+        }`
+      : "Unknown";
+
+  return (
+    <View
+      style={[
+        styles.detailCard,
+        { borderTopWidth: 3, borderTopColor: hazardColor },
+      ]}
+    >
+      <View style={styles.detailHeader}>
+        <View style={styles.detailTitleBlock}>
+          <Text style={styles.detailEyebrow}>GLOBAL DISASTER</Text>
+          <Text style={styles.detailName} numberOfLines={2}>
+            {event.name ?? "Unnamed disaster event"}
+          </Text>
+        </View>
+        <TouchableOpacity
+          onPress={onClose}
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        >
+          <Text style={styles.closeBtn}>✕</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.detailBadgeRow}>
+        <View
+          style={[
+            styles.softBadge,
+            {
+              backgroundColor: `${hazardColor}22`,
+              borderColor: `${hazardColor}44`,
+            },
+          ]}
+        >
+          <View
+            style={[
+              styles.softBadgeDot,
+              {
+                backgroundColor: hazardColor,
+                width: severityRadius,
+                height: severityRadius,
+                borderRadius: severityRadius / 2,
+              },
+            ]}
+          />
+          <Text style={[styles.softBadgeText, { color: hazardColor }]}>
+            {event.eventtype ?? "Unknown"} hazard
+          </Text>
+        </View>
+        {event.alertlevel ? (
+          <View style={styles.severityBadge}>
+            <Text style={styles.severityLabel}>Severity</Text>
+            <Text style={styles.severityValue}>{event.alertlevel}</Text>
+          </View>
+        ) : null}
+      </View>
+
+      <View style={styles.detailGrid}>
+        <View style={styles.detailItem}>
+          <Text style={styles.detailLabel}>COUNTRY</Text>
+          <Text style={styles.detailValueStrong}>
+            {event.country ?? "Unknown"}
+          </Text>
+        </View>
+        <View style={styles.detailItem}>
+          <Text style={styles.detailLabel}>SOURCE</Text>
+          <Text style={styles.detailValue}>{event.source ?? "Unknown"}</Text>
+        </View>
+        <View style={styles.detailItemWide}>
+          <Text style={styles.detailLabel}>TIME</Text>
+          <Text style={styles.detailValue}>{dateRangeText}</Text>
+        </View>
+        <View style={styles.detailItemWide}>
+          <Text style={styles.detailLabel}>DETAIL</Text>
+          <Text style={styles.detailValue}>
+            {event.severitydata?.severitytext ?? "Unknown"}
+          </Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
 export default function DashboardScreen() {
   const [packets, setPackets] = useState<EmergencyPacket[]>([]);
   const [loading, setLoading] = useState(true);
@@ -247,6 +465,21 @@ export default function DashboardScreen() {
     useState<GeoJSON.FeatureCollection | null>(null);
   const [eqSelected, setEqSelected] = useState<EqProperties | null>(null);
   const eqCardAnim = useRef(new Animated.Value(0)).current;
+  const gdacsGeometryCacheRef = useRef<
+    Record<string, GeoJSON.FeatureCollection | null>
+  >({});
+  const [gdacsData, setGdacsData] =
+    useState<GeoJSON.FeatureCollection | null>(null);
+  const [gdacsSelected, setGdacsSelected] = useState<GdacsProperties | null>(
+    null,
+  );
+  const [gdacsGeometryData, setGdacsGeometryData] =
+    useState<GeoJSON.FeatureCollection | null>(null);
+  const [gdacsGeometryKey, setGdacsGeometryKey] = useState<string | null>(null);
+  const [gdacsGeometryColor, setGdacsGeometryColor] = useState<string | null>(
+    null,
+  );
+  const gdacsCardAnim = useRef(new Animated.Value(0)).current;
 
   // ── Layer tray ────────────────────────────────────────────────────────
   // Keyed by LayerConfig.id — extend LAYER_CONFIGS above to add more layers.
@@ -276,6 +509,12 @@ export default function DashboardScreen() {
   function toggleLayer(id: string) {
     setLayerVisibility((prev) => ({ ...prev, [id]: !prev[id] }));
     if (id === "earthquakes" && eqSelected) deselectEarthquake();
+    if (id === "gdacs") {
+      if (gdacsSelected) deselectGdacsEvent();
+      setGdacsGeometryData(null);
+      setGdacsGeometryKey(null);
+      setGdacsGeometryColor(null);
+    }
   }
 
   // ── Locate ────────────────────────────────────────────────────────────
@@ -338,6 +577,45 @@ export default function DashboardScreen() {
     return () => clearInterval(timerId);
   }, []);
 
+  useEffect(() => {
+    async function fetchGdacsEvents() {
+      try {
+        const res = await fetch(GDACS_URL);
+        if (!res.ok) return;
+        const json = await res.json();
+
+        const rawFeatures = Array.isArray(json.features)
+          ? (json.features as GeoJSON.Feature[])
+          : [];
+
+        const features = rawFeatures
+          .filter((feature) => {
+            const geometryType = feature.geometry?.type;
+            const props = feature.properties as GdacsProperties | undefined;
+            return geometryType === "Point" && props?.eventtype !== "EQ";
+          })
+          .slice(0, 100)
+          .map((feature) => ({
+            ...feature,
+            properties: {
+              ...feature.properties,
+              hazardKind: getHazardKindFromGdacsEventType(
+                (feature.properties as GdacsProperties | undefined)?.eventtype,
+              ),
+            },
+          }));
+
+        setGdacsData({ type: "FeatureCollection", features });
+      } catch {
+        // Non-critical layer — swallow fetch errors silently
+      }
+    }
+
+    fetchGdacsEvents();
+    const timerId = setInterval(fetchGdacsEvents, 300_000);
+    return () => clearInterval(timerId);
+  }, []);
+
   const selectEarthquake = useCallback(
     (props: EqProperties) => {
       setSelected(null);
@@ -359,6 +637,29 @@ export default function DashboardScreen() {
       useNativeDriver: true,
     }).start(() => setEqSelected(null));
   }, [eqCardAnim]);
+
+  const selectGdacsEvent = useCallback(
+    (event: GdacsProperties) => {
+      setSelected(null);
+      setEqSelected(null);
+      setGdacsSelected(event);
+      Animated.spring(gdacsCardAnim, {
+        toValue: 1,
+        useNativeDriver: true,
+        tension: 80,
+        friction: 10,
+      }).start();
+    },
+    [gdacsCardAnim],
+  );
+
+  const deselectGdacsEvent = useCallback(() => {
+    Animated.timing(gdacsCardAnim, {
+      toValue: 0,
+      duration: 180,
+      useNativeDriver: true,
+    }).start(() => setGdacsSelected(null));
+  }, [gdacsCardAnim]);
 
   // ── Supabase realtime ─────────────────────────────────────────────────
   useEffect(() => {
@@ -436,6 +737,7 @@ export default function DashboardScreen() {
   const selectPacket = useCallback(
     (packet: EmergencyPacket) => {
       setEqSelected(null);
+      setGdacsSelected(null);
       setSelected(packet);
       Animated.spring(cardAnim, {
         toValue: 1,
@@ -466,6 +768,10 @@ export default function DashboardScreen() {
     inputRange: [0, 1],
     outputRange: [300, 0],
   });
+  const gdacsCardTranslateY = gdacsCardAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [300, 0],
+  });
   const trayOpacity = trayAnim;
   const trayTranslateY = trayAnim.interpolate({
     inputRange: [0, 1],
@@ -477,6 +783,7 @@ export default function DashboardScreen() {
   );
   const noGpsCount = packets.length - packetsWithCoords.length;
   const eqVisible = layerVisibility["earthquakes"] ?? true;
+  const gdacsVisible = layerVisibility["gdacs"] ?? true;
 
   return (
     <View style={styles.container}>
@@ -581,6 +888,7 @@ export default function DashboardScreen() {
               if (trayOpen) closeTray();
               if (selected) deselectPacket();
               if (eqSelected) deselectEarthquake();
+              if (gdacsSelected) deselectGdacsEvent();
             }}
           >
             <MapboxGL.Camera
@@ -600,9 +908,9 @@ export default function DashboardScreen() {
                     fillColor: [
                       "step",
                       ["get", "mag"],
-                      "#22c55e",
+                      "#facc15",
                       4,
-                      "#eab308",
+                      "#f59e0b",
                       6,
                       "#ef4444",
                     ] as any,
@@ -623,9 +931,9 @@ export default function DashboardScreen() {
                     lineColor: [
                       "step",
                       ["get", "mag"],
-                      "#22c55e",
+                      "#facc15",
                       4,
-                      "#eab308",
+                      "#f59e0b",
                       6,
                       "#ef4444",
                     ] as any,
@@ -644,6 +952,135 @@ export default function DashboardScreen() {
               </MapboxGL.ShapeSource>
             )}
 
+            {gdacsGeometryData && gdacsVisible && (
+              <MapboxGL.ShapeSource id="gdacs-geometry" shape={gdacsGeometryData}>
+                <MapboxGL.FillLayer
+                  id="gdacs-geometry-fill"
+                  style={{
+                    fillColor: gdacsGeometryColor ?? getHazardColor("unknown"),
+                    fillOpacity: 0.18,
+                  }}
+                />
+                <MapboxGL.LineLayer
+                  id="gdacs-geometry-outline"
+                  style={{
+                    lineColor: gdacsGeometryColor ?? getHazardColor("unknown"),
+                    lineWidth: 2,
+                    lineOpacity: 0.85,
+                  }}
+                />
+              </MapboxGL.ShapeSource>
+            )}
+
+            {gdacsData && gdacsVisible && (
+              <MapboxGL.ShapeSource
+                id="gdacs-events"
+                shape={gdacsData}
+                hitbox={{ width: 24, height: 24 }}
+                onPress={(e) => {
+                  const feature = e.features[0];
+                  if (!feature) return;
+
+                  const clickedProperties = feature.properties as GdacsProperties;
+                  const matchingFeature = gdacsData.features.find((candidate) => {
+                    const candidateProps = candidate.properties as
+                      | GdacsProperties
+                      | undefined;
+                    return (
+                      candidateProps?.eventid === clickedProperties.eventid &&
+                      candidateProps?.episodeid === clickedProperties.episodeid
+                    );
+                  });
+                  const properties =
+                    (matchingFeature?.properties as GdacsProperties | undefined) ??
+                    clickedProperties;
+                  const hazardColor = getHazardColor(
+                    getHazardKindFromGdacsEventType(properties.eventtype),
+                  );
+
+                  selectGdacsEvent(properties);
+                  setGdacsGeometryColor(hazardColor);
+
+                  const geometryKey = `${properties.eventtype ?? "unknown"}:${properties.eventid ?? "unknown"}:${properties.episodeid ?? "unknown"}`;
+                  const geometryUrl = properties.url?.geometry;
+
+                  if (gdacsGeometryKey === geometryKey && gdacsGeometryData) {
+                    return;
+                  }
+
+                  const cachedGeometry =
+                    gdacsGeometryCacheRef.current[geometryKey];
+                  if (cachedGeometry) {
+                    setGdacsGeometryKey(geometryKey);
+                    setGdacsGeometryData(cachedGeometry);
+                    return;
+                  }
+
+                  if (geometryUrl) {
+                    void fetch(geometryUrl)
+                      .then(async (res) => {
+                        if (!res.ok) return null;
+                        return res.json();
+                      })
+                      .then((json) => {
+                        if (!json) return;
+
+                        const normalized = normalizeGdacsGeometry(
+                          json as GeoJSON.FeatureCollection | GeoJSON.Feature,
+                        );
+                        if (!normalized) return;
+
+                        gdacsGeometryCacheRef.current[geometryKey] = normalized;
+                        setGdacsGeometryKey(geometryKey);
+                        setGdacsGeometryData(normalized);
+                      })
+                      .catch(() => {
+                        // Geometry is optional per event — ignore failures.
+                      });
+                  }
+                }}
+              >
+                <MapboxGL.CircleLayer
+                  id="gdacs-events-circles"
+                  style={{
+                    circleRadius: [
+                      "match",
+                      ["get", "alertlevel"],
+                      "Red",
+                      10,
+                      "Orange",
+                      8,
+                      "Green",
+                      6,
+                      5,
+                    ] as any,
+                    circleColor: [
+                      "match",
+                      ["get", "hazardKind"],
+                      "earthquake",
+                      getHazardColor("earthquake"),
+                      "tsunami",
+                      getHazardColor("tsunami"),
+                      "flood",
+                      getHazardColor("flood"),
+                      "storm",
+                      getHazardColor("storm"),
+                      "wildfire",
+                      getHazardColor("wildfire"),
+                      "volcano",
+                      getHazardColor("volcano"),
+                      "drought",
+                      getHazardColor("drought"),
+                      getHazardColor("unknown"),
+                    ] as any,
+                    circleOpacity: 0.85,
+                    circleStrokeWidth: 1.5,
+                    circleStrokeColor: "rgba(15,23,42,0.9)",
+                  }}
+                />
+              </MapboxGL.ShapeSource>
+            )}
+
             {/* ── Earthquake epicenter dots ────────────────────────── */}
             {eqData && eqVisible && (
               <MapboxGL.ShapeSource
@@ -652,8 +1089,10 @@ export default function DashboardScreen() {
                 hitbox={{ width: 20, height: 20 }}
                 onPress={(e) => {
                   const feature = e.features[0];
-                  if (feature)
+                  if (feature) {
+                    if (gdacsSelected) deselectGdacsEvent();
                     selectEarthquake(feature.properties as EqProperties);
+                  }
                 }}
               >
                 <MapboxGL.CircleLayer
@@ -667,9 +1106,9 @@ export default function DashboardScreen() {
                     circleColor: [
                       "step",
                       ["get", "mag"],
-                      "#22c55e",
+                      "#facc15",
                       4,
-                      "#eab308",
+                      "#f59e0b",
                       6,
                       "#ef4444",
                     ] as any,
@@ -825,6 +1264,17 @@ export default function DashboardScreen() {
               ]}
             >
               <EqCard eq={eqSelected} onClose={deselectEarthquake} />
+            </Animated.View>
+          )}
+
+          {gdacsSelected && (
+            <Animated.View
+              style={[
+                styles.cardWrapper,
+                { transform: [{ translateY: gdacsCardTranslateY }] },
+              ]}
+            >
+              <GdacsCard event={gdacsSelected} onClose={deselectGdacsEvent} />
             </Animated.View>
           )}
 
@@ -1034,6 +1484,13 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     marginBottom: 14,
   },
+  detailTitleBlock: { flex: 1, gap: 6 },
+  detailEyebrow: {
+    color: "#64748b",
+    fontSize: 10,
+    fontWeight: "700",
+    letterSpacing: 0.8,
+  },
   detailTitleRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -1049,6 +1506,40 @@ const styles = StyleSheet.create({
   closeBtn: { color: "#475569", fontSize: 18, paddingLeft: 12 },
   badge: { borderRadius: 6, paddingHorizontal: 9, paddingVertical: 3 },
   badgeText: { color: "#fff", fontWeight: "700", fontSize: 12 },
+  detailBadgeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginBottom: 12,
+  },
+  softBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  softBadgeDot: { width: 8, height: 8, borderRadius: 4 },
+  softBadgeText: { fontSize: 12, fontWeight: "700" },
+  severityBadge: {
+    marginLeft: "auto",
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: "rgba(148,163,184,0.12)",
+    borderWidth: 1,
+    borderColor: "rgba(148,163,184,0.22)",
+  },
+  severityLabel: {
+    color: "#64748b",
+    fontSize: 9,
+    fontWeight: "700",
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+  },
+  severityValue: { color: "#e2e8f0", fontSize: 12, fontWeight: "800" },
   detailGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -1056,6 +1547,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   detailItem: { minWidth: "45%", gap: 2 },
+  detailItemWide: { width: "100%", gap: 2 },
   detailLabel: {
     color: "#475569",
     fontSize: 10,
@@ -1063,6 +1555,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   detailValue: { color: "#cbd5e1", fontSize: 14 },
+  detailValueStrong: { color: "#f1f5f9", fontSize: 14, fontWeight: "700" },
   detailNote: {
     color: "#64748b",
     fontSize: 13,
