@@ -1,3 +1,5 @@
+export type Severity = 'low' | 'medium' | 'high' | 'critical';
+
 export interface EmergencyPacket {
   id: string;
   user_id: string;
@@ -11,6 +13,47 @@ export interface EmergencyPacket {
   note: string | null;
   relayed_by: string | null;
   created_at: string;
+  // triage fields — null on pre-migration packets
+  needs_medical: boolean | null;
+  is_trapped: boolean | null;
+  can_move: boolean | null;
+  people_count: number | null;
+  severity: Severity | null;
+}
+
+export interface Profile {
+  id: string;
+  device_id: string;
+  auth_user_id: string | null;
+  user_type: 'user' | 'admin';
+  display_name: string | null;
+  email: string | null;
+  phone: string | null;
+  full_name: string | null;
+  blood_type: 'A+' | 'A-' | 'B+' | 'B-' | 'AB+' | 'AB-' | 'O+' | 'O-' | 'unknown' | null;
+  medical_notes: string | null;
+  organization: string | null;
+  jurisdiction: string | null;
+  badge_number: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface UserContact {
+  id: string;
+  owner_id: string;
+  contact_id: string;
+  nickname: string | null;
+  created_at: string;
+  profile?: Profile;
+}
+
+export function severityColor(severity: Severity | null | undefined): string {
+  if (severity === 'critical') return '#7c3aed';
+  if (severity === 'high')     return '#dc2626';
+  if (severity === 'medium')   return '#f59e0b';
+  if (severity === 'low')      return '#22c55e';
+  return '#6b7280';
 }
 
 export function statusColor(status: string): string {

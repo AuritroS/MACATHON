@@ -18,7 +18,7 @@ export interface OutboxRow {
 
 let db: SQLite.SQLiteDatabase | null = null;
 
-async function getDb(): Promise<SQLite.SQLiteDatabase> {
+export async function getDb(): Promise<SQLite.SQLiteDatabase> {
   if (!db) {
     db = await SQLite.openDatabaseAsync('emergency_outbox.db');
     await db.execAsync(`

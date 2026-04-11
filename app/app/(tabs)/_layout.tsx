@@ -47,7 +47,18 @@ export default function TabLayout() {
           ),
         }}
       />
+      <Tabs.Screen
+        name="contacts"
+        options={{
+          title: 'Contacts',
+          tabBarIcon: ({ color }) => (
+            <IconSymbol size={24} name="person.2.fill" color={color} />
+          ),
+        }}
+      />
       <Tabs.Screen name="app" options={{ href: null }} />
+      <Tabs.Screen name="profile" options={{ href: null }} />
+      <Tabs.Screen name="triage" options={{ href: null }} />
     </Tabs>
   );
 }

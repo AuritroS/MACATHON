@@ -26,6 +26,7 @@ export const palette = {
   blue300: "#93c5fd",
   blue400: "#60a5fa",
   blue500: "#6ab2ff",
+  
 
   // Status
   red600: "#dc2626",

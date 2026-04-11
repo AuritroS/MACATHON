@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { supabase } from '@/lib/supabase';
-import { EmergencyPacket } from '@/lib/types';
+import { EmergencyPacket, Profile, Severity, severityColor } from '@/lib/types';
 import {
   buildPacketDetailModel,
   getHazardColor,
@@ -110,7 +110,11 @@ function DetailSidebar({ model }: { model: HazardPopupModel }) {
 export default function DashboardPage() {
   const [packets, setPackets] = useState<EmergencyPacket[]>([]);
   const [selected, setSelected] = useState<EmergencyPacket | null>(null);
+  const [selectedProfile, setSelectedProfile] = useState<Profile | null>(null);
   const [focusedHazard, setFocusedHazard] = useState<HazardPopupModel | null>(null);
+  const [filterSeverity, setFilterSeverity] = useState<Severity | null>(null);
+  const [filterTrapped, setFilterTrapped] = useState(false);
+  const [filterMedical, setFilterMedical] = useState(false);
 
   useEffect(() => {
     supabase
@@ -146,28 +150,54 @@ export default function DashboardPage() {
     return () => { supabase.removeChannel(channel); };
   }, []);
 
-  function handleSelect(packet: EmergencyPacket) {
+  async function handleSelect(packet: EmergencyPacket) {
     setFocusedHazard(null);
-    setSelected(prev => prev?.id === packet.id ? null : packet);
+    const toggled = selected?.id === packet.id ? null : packet;
+    setSelected(toggled);
+    setSelectedProfile(null);
+    if (toggled?.status === 'DANGER') {
+      const { data } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('device_id', toggled.user_id)
+        .maybeSingle();
+      setSelectedProfile(data ?? null);
+    }
   }
 
+  const filteredPackets = useMemo(() => {
+    return packets.filter(p => {
+      if (filterSeverity && p.severity !== filterSeverity) return false;
+      if (filterTrapped && p.is_trapped !== true) return false;
+      if (filterMedical && p.needs_medical !== true) return false;
+      return true;
+    });
+  }, [packets, filterSeverity, filterTrapped, filterMedical]);
+
   const stats = useMemo(() => {
-    const danger = packets.filter(packet => packet.status === 'DANGER').length;
-    const safe = packets.filter(packet => packet.status === 'SAFE').length;
-    const gps = packets.filter(packet => packet.lat != null && packet.lng != null).length;
-    return { total: packets.length, danger, safe, gps };
+    const danger = packets.filter(p => p.status === 'DANGER').length;
+    const medical = packets.filter(p => p.needs_medical).length;
+    const trapped = packets.filter(p => p.is_trapped).length;
+    const safe = packets.filter(p => p.status === 'SAFE').length;
+    return {
+      total: packets.length,
+      danger,
+      safe,
+      medical,
+      trapped
+    };
   }, [packets]);
 
   const latestCritical = useMemo(
-    () => packets.find(packet => packet.status === 'DANGER') ?? packets[0] ?? null,
-    [packets],
+    () => filteredPackets.find(packet => packet.status === 'DANGER') ?? filteredPackets[0] ?? null,
+    [filteredPackets],
   );
 
   const detailModel = useMemo(() => {
     if (focusedHazard) return focusedHazard;
-    if (selected) return buildPacketDetailModel(selected);
+    if (selected) return buildPacketDetailModel(selected, selectedProfile ?? undefined);
     return buildOverviewModel(stats);
-  }, [focusedHazard, selected, stats]);
+  }, [focusedHazard, selected, selectedProfile, stats]);
 
   return (
     <div className="surface-base h-screen overflow-hidden text-[var(--on-surface)]">
@@ -202,6 +232,44 @@ export default function DashboardPage() {
               <div className="mt-2 text-sm text-[var(--on-surface)]">Live map, hazard feeds, and emergency packets.</div>
             </div>
             <div className="surface-container rounded-xl px-4 py-4">
+              <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--on-surface-variant)]">Filters</div>
+              <div className="mt-3 space-y-3">
+                <div className="flex flex-wrap gap-2">
+                  {(['low', 'medium', 'high', 'critical'] as Severity[]).map(sev => (
+                    <button
+                      key={sev}
+                      onClick={() => setFilterSeverity(filterSeverity === sev ? null : sev)}
+                      className="rounded px-2 py-1 text-[10px] font-bold uppercase transition-all"
+                      style={{
+                        backgroundColor: filterSeverity === sev ? severityColor(sev) : `${severityColor(sev)}22`,
+                        color: filterSeverity === sev ? 'white' : severityColor(sev),
+                        border: `1px solid ${severityColor(sev)}44`
+                      }}
+                    >
+                      {sev}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex flex-col gap-2">
+                  <button
+                    onClick={() => setFilterTrapped(!filterTrapped)}
+                    className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-left text-xs transition-all ${filterTrapped ? 'border-[#dc2626] bg-[#dc262611] text-[#dc2626]' : 'border-white/10 hover:bg-white/5'}`}
+                  >
+                    <span className={`h-2 w-2 rounded-full ${filterTrapped ? 'bg-[#dc2626]' : 'bg-white/20'}`} />
+                    Trapped Only
+                  </button>
+                  <button
+                    onClick={() => setFilterMedical(!filterMedical)}
+                    className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-left text-xs transition-all ${filterMedical ? 'border-[#f59e0b] bg-[#f59e0b11] text-[#f59e0b]' : 'border-white/10 hover:bg-white/5'}`}
+                  >
+                    <span className={`h-2 w-2 rounded-full ${filterMedical ? 'h-2 w-2 bg-[#f59e0b]' : 'bg-white/20'}`} />
+                    Medical Aid Only
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="surface-container rounded-xl px-4 py-4">
               <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--on-surface-variant)]">Coverage</div>
               <div className="mt-2 space-y-2">
                 <div>USGS Earthquakes</div>
@@ -229,7 +297,7 @@ export default function DashboardPage() {
           <section className="relative flex-1 overflow-hidden">
             <div className="map-stage-gradient pointer-events-none absolute inset-0 z-10" />
             <DashboardMap
-              packets={packets}
+              packets={filteredPackets}
               selected={selected}
               onSelect={handleSelect}
               onHazardFocus={setFocusedHazard}

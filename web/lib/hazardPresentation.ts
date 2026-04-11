@@ -1,4 +1,4 @@
-import { EmergencyPacket, statusColor, timeSince } from '@/lib/types';
+import { EmergencyPacket, Profile, statusColor, severityColor, timeSince } from '@/lib/types';
 
 export type HazardKind =
   | 'earthquake'
@@ -29,9 +29,32 @@ export interface HazardPopupModel {
   link?: { label: string; href: string };
 }
 
-export function buildPacketDetailModel(packet: EmergencyPacket): HazardPopupModel {
+export function buildPacketDetailModel(packet: EmergencyPacket, profile?: Profile): HazardPopupModel {
   const accent = statusColor(packet.status);
   const identity = packet.display_name ?? packet.user_id.slice(0, 8);
+
+  const triageFields: PopupField[] = [];
+  if (packet.severity != null) {
+    triageFields.push({ label: 'Severity', value: packet.severity.toUpperCase(), accent: severityColor(packet.severity), emphasis: true });
+  }
+  if (packet.is_trapped != null) {
+    triageFields.push({ label: 'Trapped', value: packet.is_trapped ? 'YES' : 'NO', accent: packet.is_trapped ? '#dc2626' : '#22c55e' });
+  }
+  if (packet.needs_medical != null) {
+    triageFields.push({ label: 'Needs Medical', value: packet.needs_medical ? 'YES' : 'NO', accent: packet.needs_medical ? '#f59e0b' : '#22c55e' });
+  }
+  if (packet.can_move != null) {
+    triageFields.push({ label: 'Can Move', value: packet.can_move ? 'YES' : 'NO' });
+  }
+  if (packet.people_count != null) {
+    triageFields.push({ label: 'People', value: String(packet.people_count) });
+  }
+  if (profile?.blood_type != null) {
+    triageFields.push({ label: 'Blood Type', value: profile.blood_type, emphasis: true });
+  }
+  if (profile?.medical_notes != null) {
+    triageFields.push({ label: 'Medical Notes', value: profile.medical_notes });
+  }
 
   return {
     sourceLabel: 'Emergency Packet',
@@ -54,6 +77,7 @@ export function buildPacketDetailModel(packet: EmergencyPacket): HazardPopupMode
             : 'No GPS fix',
       },
       { label: 'Relayed By', value: packet.relayed_by ? packet.relayed_by.slice(0, 8) : 'Direct' },
+      ...triageFields,
     ],
   };
 }

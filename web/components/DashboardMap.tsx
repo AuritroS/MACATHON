@@ -9,7 +9,7 @@ import Map, {
   Layer,
 } from "react-map-gl/mapbox";
 import type * as GeoJSON from "geojson";
-import { EmergencyPacket, statusColor } from "@/lib/types";
+import { EmergencyPacket, statusColor, severityColor } from "@/lib/types";
 import {
   type HazardKind,
   type HazardPopupModel,
@@ -520,6 +520,16 @@ export default function DashboardMap({
 
   return (
     <div style={{ position: "relative", width: "100%", height: "100%" }}>
+      <style>{`
+        @keyframes pulse-critical {
+          0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(124, 58, 237, 0.7); }
+          70% { transform: scale(1.05); box-shadow: 0 0 0 15px rgba(124, 58, 237, 0); }
+          100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(124, 58, 237, 0); }
+        }
+        .marker-pulse-critical {
+          animation: pulse-critical 2s infinite;
+        }
+      `}</style>
       <Map
         ref={mapRef}
         mapboxAccessToken={process.env.NEXT_PUBLIC_MAPBOX_TOKEN}
@@ -925,11 +935,13 @@ export default function DashboardMap({
           </Source>
         )}
 
-        {/* ── Emergency packet markers (unchanged) ───────────────────── */}
+        {/* ── Emergency packet markers ───────────────────────────────── */}
         {withCoords.map((packet) => {
           const isSelected = selected?.id === packet.id;
           const color = statusColor(packet.status);
+          const sColor = severityColor(packet.severity);
           const size = isSelected ? 44 : 34;
+          const isCritical = packet.severity === 'critical';
 
           return (
             <Marker
@@ -944,6 +956,7 @@ export default function DashboardMap({
               }}
             >
               <div
+                className={isCritical ? 'marker-pulse-critical' : ''}
                 style={{
                   width: size,
                   height: size,
@@ -961,8 +974,21 @@ export default function DashboardMap({
                     ? `0 0 0 4px ${color}55, 0 4px 12px rgba(0,0,0,0.5)`
                     : "0 2px 6px rgba(0,0,0,0.4)",
                   transition: "all 0.2s ease",
+                  position: 'relative'
                 }}
               >
+                {packet.severity && (
+                  <div style={{
+                    position: 'absolute',
+                    top: -6,
+                    left: -6,
+                    right: -6,
+                    bottom: -6,
+                    borderRadius: '50%',
+                    border: `3px solid ${sColor}`,
+                    opacity: 0.8
+                  }} />
+                )}
                 {packet.status === "DANGER"
                   ? "!"
                   : packet.status === "SAFE"

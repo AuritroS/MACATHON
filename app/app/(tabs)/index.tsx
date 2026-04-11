@@ -18,6 +18,7 @@ import {
   ConnectivityTier,
 } from '@/lib/connectivity-manager';
 import { buildPacket } from '@/lib/packet-builder';
+import { getLocalProfile } from '@/lib/profile-store';
 import {
   startSyncWorker,
   flushOutbox,
@@ -88,9 +89,23 @@ export default function EmergencyScreen() {
   const handleStatus = useCallback(
     async (status: 'SAFE' | 'DANGER') => {
       if (sending) return;
+
+      // Ensure profile exists before sending
+      const profile = await getLocalProfile();
+      if (!profile) {
+        router.push('/profile');
+        return;
+      }
+
+      // DANGER → triage screen
+      if (status === 'DANGER') {
+        router.push('/triage');
+        return;
+      }
+
       setSending(true);
       try {
-        const packet = await buildPacket({ status });
+        const packet = await buildPacket({ status, displayName: profile.display_name ?? undefined });
         await writeToOutbox(packet as unknown as Record<string, unknown>);
         await refreshCount();
         flushOutbox();
@@ -120,7 +135,12 @@ export default function EmergencyScreen() {
           </View>
         )}
 
-        <Text style={styles.title}>Emergency Status</Text>
+        <View style={styles.titleRow}>
+          <Text style={styles.title}>Emergency Status</Text>
+          <TouchableOpacity onPress={() => router.push('/profile')} style={styles.profileBtn}>
+            <Text style={styles.profileBtnText}>👤</Text>
+          </TouchableOpacity>
+        </View>
 
         {/* Connectivity & sync status */}
         <View style={styles.statusCard}>
@@ -227,11 +247,22 @@ const styles = StyleSheet.create({
     fontSize: 13,
     letterSpacing: 0.5,
   },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 20,
+  },
   title: {
     color: '#f8fafc',
     fontSize: 26,
     fontWeight: '700',
-    marginBottom: 20,
+  },
+  profileBtn: {
+    padding: 4,
+  },
+  profileBtnText: {
+    fontSize: 24,
   },
   statusCard: {
     backgroundColor: '#1e293b',

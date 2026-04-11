@@ -8,6 +8,8 @@ function uuidv4(): string {
   });
 }
 
+export type Severity = 'low' | 'medium' | 'high' | 'critical';
+
 export interface EmergencyPacket {
   id: string;
   user_id: string;
@@ -21,12 +23,26 @@ export interface EmergencyPacket {
   delivered_at: string | null;
   relayed_by: string | null;
   note: string | null;
+  needs_medical: boolean | null;
+  is_trapped: boolean | null;
+  can_move: boolean | null;
+  people_count: number | null;
+  severity: Severity | null;
+}
+
+export interface TriageData {
+  needs_medical: boolean;
+  is_trapped: boolean;
+  can_move: boolean;
+  people_count: number;
+  severity: Severity;
 }
 
 export async function buildPacket(params: {
   status: 'SAFE' | 'DANGER' | 'UNKNOWN';
   displayName?: string;
   note?: string;
+  triage?: TriageData;
 }): Promise<EmergencyPacket> {
   const userId = await getDeviceId();
 
@@ -59,5 +75,10 @@ export async function buildPacket(params: {
     delivered_at: null,
     relayed_by: null,
     note: params.note ?? null,
+    needs_medical: params.triage?.needs_medical ?? null,
+    is_trapped: params.triage?.is_trapped ?? null,
+    can_move: params.triage?.can_move ?? null,
+    people_count: params.triage?.people_count ?? null,
+    severity: params.triage?.severity ?? null,
   };
 }
