@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native builds
+ios/build/
+ios/Pods/
+android/build/
+android/.gradle/
+android/app/build/
+android/local.properties
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# macOS
+.DS_Store
+
+# TypeScript
+*.tsbuildinfo
+
+# Logs
+*.log
+
+# Metro bundler cache
+.metro-health-check*
+
+# Supabase local
+supabase/.branches/
+supabase/.temp/
+
+# Android sensitive files
+android/app/debug.keystore
+
+# Claude memory (internal tooling)
+memory/
