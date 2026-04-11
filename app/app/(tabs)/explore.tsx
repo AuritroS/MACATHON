@@ -7,6 +7,7 @@ import {
   ActivityIndicator,
   TouchableOpacity,
   Animated,
+  TextInput,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import MapboxGL from "@rnmapbox/maps";
@@ -1290,55 +1291,6 @@ export default function DashboardScreen() {
 
   return (
     <View style={styles.container}>
-      {/* ── Header ── */}
-      <SafeAreaView edges={["top"]} style={styles.headerSafe}>
-        <View style={styles.header}>
-          <View>
-            <Text style={styles.title}>Dashboard</Text>
-            <View style={styles.liveRow}>
-              <View style={styles.liveDot} />
-              <Text style={styles.liveText}>
-                LIVE · {packets.length} reports
-              </Text>
-            </View>
-          </View>
-          <View style={styles.toggleGroup}>
-            <TouchableOpacity
-              style={[
-                styles.toggleBtn,
-                viewMode === "map" && styles.toggleBtnActive,
-              ]}
-              onPress={() => setViewMode("map")}
-            >
-              <Text
-                style={[
-                  styles.toggleBtnText,
-                  viewMode === "map" && styles.toggleBtnTextActive,
-                ]}
-              >
-                Map
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[
-                styles.toggleBtn,
-                viewMode === "list" && styles.toggleBtnActive,
-              ]}
-              onPress={() => setViewMode("list")}
-            >
-              <Text
-                style={[
-                  styles.toggleBtnText,
-                  viewMode === "list" && styles.toggleBtnTextActive,
-                ]}
-              >
-                List
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </SafeAreaView>
-
       {loading ? (
         <ActivityIndicator color="#60a5fa" style={{ flex: 1 }} />
       ) : viewMode === "list" ? (
@@ -1384,6 +1336,24 @@ export default function DashboardScreen() {
       ) : (
         /* ── Map ── */
         <View style={styles.mapContainer}>
+          <SafeAreaView edges={["top"]} style={styles.mapTopSafe}>
+            <View style={styles.searchRow}>
+              <View style={styles.searchShell}>
+                <Ionicons name="search" size={18} color="#64748b" />
+                <TextInput
+                  editable={false}
+                  placeholder="Search hazards..."
+                  placeholderTextColor="#64748b"
+                  style={styles.searchInput}
+                />
+                <Ionicons name="options-outline" size={18} color="#64748b" />
+              </View>
+              <TouchableOpacity style={styles.overlayIconBtn} activeOpacity={0.85}>
+                <Ionicons name="notifications" size={18} color="#60a5fa" />
+              </TouchableOpacity>
+            </View>
+          </SafeAreaView>
+
           <MapboxGL.MapView
             style={styles.map}
             styleURL={MapboxGL.StyleURL.Dark}
@@ -1786,22 +1756,17 @@ export default function DashboardScreen() {
             </View>
           )}
 
-          {/* ── Layer tray button (top-right) ────────────────────────── */}
+          {/* ── Layer tray button (right stack) ──────────────────────── */}
           <TouchableOpacity
             style={[styles.trayBtn, trayOpen && styles.trayBtnOpen]}
             onPress={trayOpen ? closeTray : openTray}
             activeOpacity={0.8}
           >
-            <Text
-              style={[styles.trayBtnIcon, trayOpen && styles.trayBtnIconOpen]}
-            >
-              {trayOpen ? "✕" : "⊞"}
-            </Text>
-            <Text
-              style={[styles.trayBtnLabel, trayOpen && styles.trayBtnLabelOpen]}
-            >
-              Layers
-            </Text>
+            <Ionicons
+              name={trayOpen ? "close" : "layers-outline"}
+              size={20}
+              color={trayOpen ? "#60a5fa" : "#cbd5e1"}
+            />
           </TouchableOpacity>
 
           {/* ── Layer tray panel ─────────────────────────────────────── */}
@@ -1875,7 +1840,7 @@ export default function DashboardScreen() {
             {locating ? (
               <ActivityIndicator size="small" color="#60a5fa" />
             ) : (
-              <Ionicons name="location-sharp" size={22} color="#60a5fa" />
+              <Ionicons name="locate" size={20} color="#cbd5e1" />
             )}
           </TouchableOpacity>
 
@@ -1942,40 +1907,54 @@ export default function DashboardScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0f172a" },
-
-  headerSafe: { backgroundColor: "#0f172a", zIndex: 10 },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingBottom: 12,
-  },
-  title: { color: "#f8fafc", fontSize: 20, fontWeight: "700" },
-  liveRow: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 2 },
-  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: "#22c55e" },
-  liveText: { color: "#22c55e", fontSize: 12, fontWeight: "600" },
-  toggleGroup: {
-    flexDirection: "row",
-    backgroundColor: "#1e293b",
-    borderRadius: 10,
-    padding: 3,
-  },
-  toggleBtn: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 8 },
-  toggleBtnActive: { backgroundColor: "#334155" },
-  toggleBtnText: { color: "#64748b", fontSize: 14, fontWeight: "600" },
-  toggleBtnTextActive: { color: "#f1f5f9" },
+  container: { flex: 1, backgroundColor: "#0c0e12" },
 
   mapContainer: { flex: 1 },
   map: { flex: 1 },
+  mapTopSafe: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 20,
+    paddingHorizontal: 14,
+    paddingTop: 6,
+  },
+  searchRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  searchShell: {
+    flex: 1,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: "rgba(7,9,13,0.84)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.05)",
+    paddingHorizontal: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  searchInput: {
+    flex: 1,
+    color: "#f6f6fc",
+    fontSize: 14,
+  },
+  overlayIconBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: "rgba(7,9,13,0.84)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.05)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
 
   // ── No-GPS badge ────────────────────────────────────────────────────────
   noGpsBadge: {
     position: "absolute",
-    top: 12,
+    top: 74,
     left: 12,
-    backgroundColor: "rgba(15,23,42,0.85)",
+    backgroundColor: "rgba(7,9,13,0.82)",
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 5,
@@ -1985,21 +1964,20 @@ const styles = StyleSheet.create({
   // ── Layer tray ──────────────────────────────────────────────────────────
   trayBtn: {
     position: "absolute",
-    top: 12,
-    right: 12,
-    flexDirection: "row",
+    right: 14,
+    bottom: 286,
+    width: 42,
+    height: 42,
+    borderRadius: 12,
     alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
+    justifyContent: "center",
+    backgroundColor: "rgba(7,9,13,0.9)",
     borderWidth: 1,
-    borderColor: "#334155",
-    backgroundColor: "rgba(15,23,42,0.9)",
+    borderColor: "rgba(255,255,255,0.05)",
   },
   trayBtnOpen: {
-    borderColor: "#60a5fa",
-    backgroundColor: "rgba(96,165,250,0.12)",
+    borderColor: "rgba(106,178,255,0.45)",
+    backgroundColor: "rgba(68,165,255,0.14)",
   },
   trayBtnIcon: { fontSize: 16, color: "#64748b" },
   trayBtnIconOpen: { color: "#60a5fa" },
@@ -2008,26 +1986,26 @@ const styles = StyleSheet.create({
 
   trayPanel: {
     position: "absolute",
-    top: 56,
-    right: 12,
-    width: 210,
-    backgroundColor: "rgba(15,23,42,0.96)",
-    borderRadius: 14,
+    right: 14,
+    bottom: 336,
+    width: 220,
+    backgroundColor: "rgba(17,19,24,0.96)",
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: "#1e293b",
-    paddingVertical: 8,
-    paddingHorizontal: 4,
+    borderColor: "rgba(255,255,255,0.05)",
+    paddingVertical: 10,
+    paddingHorizontal: 6,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
+    shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.4,
-    shadowRadius: 12,
+    shadowRadius: 18,
     elevation: 12,
   },
   trayPanelTitle: {
-    color: "#475569",
+    color: "#64748b",
     fontSize: 10,
     fontWeight: "700",
-    letterSpacing: 0.8,
+    letterSpacing: 1,
     paddingHorizontal: 12,
     paddingBottom: 6,
   },
@@ -2042,7 +2020,6 @@ const styles = StyleSheet.create({
   trayRowLabel: { flex: 1, color: "#e2e8f0", fontSize: 14, fontWeight: "500" },
   trayRowLabelOff: { color: "#475569" },
 
-  // Simple two-state pill toggle
   trayPill: {
     width: 36,
     height: 20,
@@ -2064,21 +2041,16 @@ const styles = StyleSheet.create({
   // ── Locate button ────────────────────────────────────────────────────────
   locateBtn: {
     position: "absolute",
-    bottom: 32,
-    left: 16,
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: "rgba(15,23,42,0.9)",
+    right: 12,
+    bottom: 236,
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    backgroundColor: "rgba(7,9,13,0.9)",
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: "rgba(255,255,255,0.05)",
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.35,
-    shadowRadius: 6,
-    elevation: 6,
   },
 
   // ── Packet / EQ pins ────────────────────────────────────────────────────
@@ -2111,17 +2083,17 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    paddingHorizontal: 16,
-    paddingBottom: 28,
+    paddingHorizontal: 12,
+    paddingBottom: 82,
   },
   detailCard: {
-    backgroundColor: "#1e293b",
-    borderRadius: 20,
-    padding: 18,
+    backgroundColor: "rgba(17,19,24,0.96)",
+    borderRadius: 30,
+    padding: 22,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 16,
+    shadowOffset: { width: 0, height: -8 },
+    shadowOpacity: 0.35,
+    shadowRadius: 24,
     elevation: 10,
   },
   detailHeader: {

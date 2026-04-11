@@ -4,6 +4,20 @@ import { useRef, useEffect, useCallback, useState } from 'react';
 import Map, { Marker, NavigationControl, MapRef, Source, Layer, Popup } from 'react-map-gl/mapbox';
 import type * as GeoJSON from 'geojson';
 import { EmergencyPacket, statusColor } from '@/lib/types';
+import {
+  type HazardKind,
+  type HazardPopupModel,
+  buildEarthquakePopupModel,
+  buildEonetPopupModel,
+  buildFirePopupModel,
+  buildGdacsPopupModel,
+  getHazardColor,
+  getHazardKindFromEonetCategory,
+  getHazardKindFromGdacsEventType,
+  popupCardStyle,
+  popupLabelStyle,
+  popupValueStyle,
+} from '@/lib/hazardPresentation';
 
 const USGS_URL =
   'https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=now-24hours&minmagnitude=2.5';
@@ -103,20 +117,11 @@ interface EonetPopupState {
   properties: EonetProperties;
 }
 
-type HazardKind =
-  | 'earthquake'
-  | 'tsunami'
-  | 'flood'
-  | 'storm'
-  | 'wildfire'
-  | 'volcano'
-  | 'drought'
-  | 'unknown';
-
 interface Props {
   packets: EmergencyPacket[];
   selected: EmergencyPacket | null;
   onSelect: (p: EmergencyPacket) => void;
+  onHazardFocus?: (model: HazardPopupModel | null) => void;
 }
 
 /**
@@ -152,78 +157,6 @@ function makeGeodesicCircle(
   }
 
   return { type: 'Polygon', coordinates: [coords] };
-}
-
-function getHazardKindFromGdacsEventType(eventType?: string): HazardKind {
-  switch (eventType) {
-    case 'EQ':
-      return 'earthquake';
-    case 'TS':
-      return 'tsunami';
-    case 'FL':
-      return 'flood';
-    case 'TC':
-      return 'storm';
-    case 'WF':
-      return 'wildfire';
-    case 'VO':
-      return 'volcano';
-    case 'DR':
-      return 'drought';
-    default:
-      return 'unknown';
-  }
-}
-
-function getHazardColor(kind: HazardKind): string {
-  switch (kind) {
-    case 'earthquake':
-      return '#f59e0b';
-    case 'tsunami':
-      return '#06b6d4';
-    case 'flood':
-      return '#3b82f6';
-    case 'storm':
-      return '#f97316';
-    case 'wildfire':
-      return '#ef4444';
-    case 'volcano':
-      return '#d946ef';
-    case 'drought':
-      return '#ca8a04';
-    default:
-      return '#94a3b8';
-  }
-}
-
-function getEqColor(mag: number): string {
-  if (mag >= 6) return '#ef4444';
-  if (mag >= 4) return '#f59e0b';
-  return '#facc15';
-}
-
-function getGdacsSeverityRadius(alertLevel?: string): number {
-  if (alertLevel === 'Red') return 10;
-  if (alertLevel === 'Orange') return 8;
-  if (alertLevel === 'Green') return 6;
-  return 5;
-}
-
-function getHazardKindFromEonetCategory(categoryId?: string): HazardKind {
-  switch (categoryId) {
-    case 'severeStorms':
-      return 'storm';
-    case 'volcanoes':
-      return 'volcano';
-    case 'seaLakeIce':
-      return 'flood';
-    case 'floods':
-      return 'flood';
-    case 'drought':
-      return 'drought';
-    default:
-      return 'unknown';
-  }
 }
 
 function normalizeEonetFeature(feature: GeoJSON.Feature): GeoJSON.Feature | null {
@@ -339,42 +272,7 @@ function parseFirmsCsv(csvText: string): GeoJSON.FeatureCollection {
   return { type: 'FeatureCollection', features };
 }
 
-function popupCardStyle(minWidth: number): React.CSSProperties {
-  return {
-    fontFamily: 'system-ui, sans-serif',
-    minWidth,
-    padding: '10px 12px',
-    background:
-      'linear-gradient(180deg, rgba(255,255,255,0.78) 0%, rgba(248,250,252,0.72) 100%)',
-    backdropFilter: 'blur(10px)',
-    WebkitBackdropFilter: 'blur(10px)',
-    borderRadius: 14,
-    border: '1px solid rgba(148,163,184,0.28)',
-    boxShadow: '0 10px 28px rgba(15,23,42,0.16)',
-  };
-}
-
-function popupLabelStyle(): React.CSSProperties {
-  return {
-    fontSize: 10,
-    color: '#64748b',
-    fontWeight: 700,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-    marginBottom: 3,
-  };
-}
-
-function popupValueStyle(emphasis = false): React.CSSProperties {
-  return {
-    fontSize: emphasis ? 13 : 12,
-    color: '#0f172a',
-    fontWeight: emphasis ? 700 : 600,
-    lineHeight: 1.4,
-  };
-}
-
-export default function DashboardMap({ packets, selected, onSelect }: Props) {
+export default function DashboardMap({ packets, selected, onSelect, onHazardFocus }: Props) {
   const mapRef = useRef<MapRef>(null);
   const gdacsGeometryCacheRef = useRef<Record<string, GeoJSON.FeatureCollection | null>>({});
 
@@ -410,6 +308,8 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
   const [gdacsGeometryData, setGdacsGeometryData] = useState<GeoJSON.FeatureCollection | null>(null);
   const [gdacsGeometryKey, setGdacsGeometryKey] = useState<string | null>(null);
   const [gdacsGeometryColor, setGdacsGeometryColor] = useState<string | null>(null);
+  const [legendOpen, setLegendOpen] = useState(true);
+  const [mapZoom, setMapZoom] = useState(1.5);
 
   useEffect(() => {
     async function fetchQuakes() {
@@ -524,7 +424,7 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
           .filter(feature => {
             const geometryType = feature.geometry?.type;
             const props = feature.properties as GdacsProperties | undefined;
-            return geometryType === 'Point' && props?.eventtype !== 'EQ';
+            return geometryType === 'Point' && props?.eventtype !== 'EQ' && props?.eventtype !== 'WF';
           })
           .slice(0, 100)
           .map(feature => ({
@@ -591,15 +491,19 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
         initialViewState={{ longitude: 0, latitude: 20, zoom: 1.5 }}
         mapStyle="mapbox://styles/mapbox/dark-v11"
         style={{ width: '100%', height: '100%' }}
+        onMove={evt => {
+          setMapZoom(evt.viewState.zoom);
+        }}
         interactiveLayerIds={[
           ...(eqVisible ? ['earthquakes-circles'] : []),
           ...(gdacsVisible ? ['gdacs-events-circles'] : []),
-          ...(fireVisible ? ['wildfire-hotspots'] : []),
+          ...(fireVisible && mapZoom >= 3 ? ['wildfire-hotspots'] : []),
           ...(eonetVisible ? ['eonet-events-points', 'eonet-events-areas'] : []),
         ]}
         onClick={e => {
           const feature = e.features?.[0];
           if (feature?.layer?.id === 'earthquakes-circles') {
+            const model = buildEarthquakePopupModel(feature.properties as EqProperties);
             const coords = (feature.geometry as GeoJSON.Point).coordinates;
             setEqPopup({
               longitude: coords[0],
@@ -608,6 +512,8 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
             });
             setGdacsPopup(null);
             setFirePopup(null);
+            setEonetPopup(null);
+            onHazardFocus?.(model);
           } else if (feature?.layer?.id === 'gdacs-events-circles') {
             const coords = (feature.geometry as GeoJSON.Point).coordinates;
             const clickedProperties = feature.properties as GdacsProperties;
@@ -631,7 +537,7 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
             setGdacsGeometryColor(hazardColor);
             setFirePopup(null);
             setEonetPopup(null);
-            setFirePopup(null);
+            onHazardFocus?.(buildGdacsPopupModel(properties));
 
             const geometryKey = `${properties.eventtype ?? 'unknown'}:${properties.eventid ?? 'unknown'}:${properties.episodeid ?? 'unknown'}`;
             const geometryUrl = properties.url?.geometry;
@@ -680,6 +586,7 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
             }
           } else {
             if (feature?.layer?.id === 'wildfire-hotspots') {
+              const model = buildFirePopupModel(feature.properties as FireProperties);
               const coords = (feature.geometry as GeoJSON.Point).coordinates;
               setFirePopup({
                 longitude: coords[0],
@@ -689,10 +596,12 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
               setEqPopup(null);
               setGdacsPopup(null);
               setEonetPopup(null);
+              onHazardFocus?.(model);
               return;
             }
 
             if (feature?.layer?.id === 'eonet-events-points' || feature?.layer?.id === 'eonet-events-areas') {
+              const model = buildEonetPopupModel(feature.properties as EonetProperties);
               if (feature.geometry.type === 'Point') {
                 const coords = (feature.geometry as GeoJSON.Point).coordinates;
                 setEonetPopup({
@@ -710,6 +619,7 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
               setEqPopup(null);
               setGdacsPopup(null);
               setFirePopup(null);
+              onHazardFocus?.(model);
               return;
             }
 
@@ -717,6 +627,7 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
             setGdacsPopup(null);
             setFirePopup(null);
             setEonetPopup(null);
+            onHazardFocus?.(null);
           }
         }}
       >
@@ -782,11 +693,12 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
           </Source>
         )}
 
-        {fireVisible && (
+        {fireVisible && mapZoom >= 3 && (
           <Source id="wildfire-firms" type="geojson" data={fireData}>
             <Layer
               id="wildfire-hotspots"
               type="circle"
+              minzoom={3}
               paint={{
                 'circle-radius': [
                   'interpolate', ['linear'], ['get', 'frp'],
@@ -814,6 +726,7 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
             <Layer
               id="eonet-events-areas"
               type="fill"
+              minzoom={2}
               paint={{
                 'fill-color': [
                   'match', ['get', 'hazardKind'],
@@ -837,11 +750,12 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
           </Source>
         )}
 
-        {eonetVisible && eonetPointData.features.length > 0 && (
+        {eonetVisible && eonetPointData.features.length > 0 && mapZoom >= 2 && (
           <Source id="eonet-points" type="geojson" data={eonetPointData}>
             <Layer
               id="eonet-events-points"
               type="circle"
+              minzoom={2}
               paint={{
                 'circle-radius': 6,
                 'circle-color': [
@@ -944,7 +858,7 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
             maxWidth="260px"
             style={{ opacity: 0.94 }}
           >
-            <EqPopupContent {...eqPopup.properties} />
+            <HazardPopupCard model={buildEarthquakePopupModel(eqPopup.properties)} />
           </Popup>
         )}
 
@@ -958,7 +872,7 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
             maxWidth="280px"
             style={{ opacity: 0.94 }}
           >
-            <GdacsPopupContent {...gdacsPopup.properties} />
+            <HazardPopupCard model={buildGdacsPopupModel(gdacsPopup.properties)} />
           </Popup>
         )}
 
@@ -971,7 +885,7 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
             maxWidth="280px"
             style={{ opacity: 0.94 }}
           >
-            <FirePopupContent {...firePopup.properties} />
+            <HazardPopupCard model={buildFirePopupModel(firePopup.properties)} />
           </Popup>
         )}
 
@@ -984,7 +898,7 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
             maxWidth="280px"
             style={{ opacity: 0.94 }}
           >
-            <EonetPopupContent {...eonetPopup.properties} />
+            <HazardPopupCard model={buildEonetPopupModel(eonetPopup.properties)} />
           </Popup>
         )}
 
@@ -1000,7 +914,7 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
               longitude={packet.lng!}
               latitude={packet.lat!}
               anchor="center"
-              onClick={e => { e.originalEvent.stopPropagation(); onSelect(packet); }}
+              onClick={e => { e.originalEvent.stopPropagation(); onHazardFocus?.(null); onSelect(packet); }}
             >
               <div
                 style={{
@@ -1031,7 +945,7 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
 
       {/* ── Layer toggle (top-left, above GL canvas) ───────────────────── */}
       <button
-        onClick={() => { setEqVisible(v => !v); setEqPopup(null); }}
+        onClick={() => { setEqVisible(v => !v); setEqPopup(null); onHazardFocus?.(null); }}
         style={{
           position: 'absolute',
           top: 10,
@@ -1076,6 +990,7 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
             }
             return !v;
           });
+          onHazardFocus?.(null);
         }}
         style={{
           position: 'absolute',
@@ -1111,7 +1026,7 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
       </button>
 
       <button
-        onClick={() => { setFireVisible(v => !v); setFirePopup(null); }}
+        onClick={() => { setFireVisible(v => !v); setFirePopup(null); onHazardFocus?.(null); }}
         style={{
           position: 'absolute',
           top: 10,
@@ -1146,7 +1061,7 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
       </button>
 
       <button
-        onClick={() => { setEonetVisible(v => !v); setEonetPopup(null); }}
+        onClick={() => { setEonetVisible(v => !v); setEonetPopup(null); onHazardFocus?.(null); }}
         style={{
           position: 'absolute',
           top: 10,
@@ -1179,274 +1094,168 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
         />
         Natural Events
       </button>
-    </div>
-  );
-}
 
-function EqPopupContent({ mag, place, depth, time }: EqProperties) {
-  const date = new Date(time);
-  const timeStr = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  const dateStr = date.toLocaleDateString([], { month: 'short', day: 'numeric' });
-  const magColor = getEqColor(mag);
-  const radiusKm = Math.pow(10, 0.5 * mag);
+      <div
+        style={{
+          position: 'absolute',
+          right: 10,
+          bottom: 10,
+          zIndex: 10,
+          width: legendOpen ? 248 : 'auto',
+          borderRadius: 12,
+          border: '1px solid rgba(51,65,85,0.9)',
+          backgroundColor: 'rgba(15,23,42,0.88)',
+          color: '#e2e8f0',
+          backdropFilter: 'blur(10px)',
+          boxShadow: '0 10px 30px rgba(2,6,23,0.35)',
+          overflow: 'hidden',
+        }}
+      >
+        <button
+          onClick={() => setLegendOpen(v => !v)}
+          style={{
+            width: '100%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            padding: '10px 12px',
+            background: 'transparent',
+            border: 'none',
+            color: '#f8fafc',
+            cursor: 'pointer',
+            fontSize: 13,
+            fontWeight: 700,
+          }}
+        >
+          <span>Map Legend</span>
+          <span style={{ color: '#94a3b8', fontSize: 12 }}>{legendOpen ? 'Hide' : 'Show'}</span>
+        </button>
 
-  return (
-    <div style={popupCardStyle(220)}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 10 }}>
-        <div>
-          <div style={{ ...popupLabelStyle(), marginBottom: 6 }}>Earthquake</div>
-          <div style={{ fontSize: 14, color: '#0f172a', fontWeight: 800, lineHeight: 1.3, maxWidth: 180 }}>
-            {place}
+        {legendOpen && (
+          <div style={{ padding: '0 12px 12px' }}>
+            <div style={{ fontSize: 11, color: '#94a3b8', fontWeight: 700, letterSpacing: 0.7, textTransform: 'uppercase', marginBottom: 8 }}>
+              Hazard Colors
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 12 }}>
+              {[
+                ['Earthquake', getHazardColor('earthquake')],
+                ['Wildfire', getHazardColor('wildfire')],
+                ['Flood / Water', getHazardColor('flood')],
+                ['Storm / Cyclone', getHazardColor('storm')],
+                ['Volcano', getHazardColor('volcano')],
+                ['Drought / Heat', getHazardColor('drought')],
+              ].map(([label, color]) => (
+                <div key={label} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: '#cbd5e1' }}>
+                  <span style={{ width: 9, height: 9, borderRadius: '50%', backgroundColor: color, display: 'inline-block', flexShrink: 0 }} />
+                  <span>{label}</span>
+                </div>
+              ))}
+            </div>
+
+            <div style={{ fontSize: 11, color: '#94a3b8', fontWeight: 700, letterSpacing: 0.7, textTransform: 'uppercase', marginBottom: 8 }}>
+              Visual Rules
+            </div>
+            <div style={{ display: 'grid', gap: 6, fontSize: 12, color: '#cbd5e1', lineHeight: 1.45 }}>
+              <div>Point color shows hazard type.</div>
+              <div>Point size shows severity or intensity when available.</div>
+              <div>Filled areas show source-provided event geometry.</div>
+              <div>GDACS wildfire events are suppressed in favor of FIRMS hotspots.</div>
+              <div>FIRMS appears from zoom level 3; EONET points appear from zoom level 2.</div>
+            </div>
           </div>
-        </div>
-        <span style={{ fontSize: 24, fontWeight: 800, color: magColor, lineHeight: 1 }}>
-          M{mag.toFixed(1)}
-        </span>
-      </div>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-        <div>
-          <div style={popupLabelStyle()}>Depth</div>
-          <div style={popupValueStyle(true)}>{depth.toFixed(1)} km</div>
-        </div>
-        <div>
-          <div style={popupLabelStyle()}>Time</div>
-          <div style={popupValueStyle()}>{timeStr} · {dateStr}</div>
-        </div>
-        <div>
-          <div style={popupLabelStyle()}>Impact Radius</div>
-          <div style={popupValueStyle()}>~{Math.round(radiusKm).toLocaleString()} km</div>
-        </div>
-        <div>
-          <div style={popupLabelStyle()}>Hazard</div>
-          <div style={{ ...popupValueStyle(), color: magColor }}>Seismic event</div>
-        </div>
+        )}
       </div>
     </div>
   );
 }
 
-function GdacsPopupContent({
-  alertlevel,
-  country,
-  eventtype,
-  fromdate,
-  name,
-  severitydata,
-  source,
-  todate,
-  url,
-}: GdacsProperties) {
-  const dateRangeText = (fromdate || todate)
-    ? `${fromdate
-      ? new Date(fromdate).toLocaleString([], {
-          month: 'short',
-          day: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit',
-        })
-      : 'Unknown'}${todate
-      ? ` -> ${new Date(todate).toLocaleString([], {
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      })}`
-      : ''}`
-    : 'Unknown';
-  const hazardColor = getHazardColor(getHazardKindFromGdacsEventType(eventtype));
-  const severityRadius = getGdacsSeverityRadius(alertlevel);
+function HazardPopupCard({ model }: { model: HazardPopupModel }) {
+  const primaryFields = model.fields.slice(0, 2);
+  const secondaryFields = model.fields.slice(2);
 
   return (
     <div style={popupCardStyle(240)}>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 10 }}>
         <div>
-          <div style={{ ...popupLabelStyle(), marginBottom: 6 }}>Global Disaster</div>
-          <div style={{ fontSize: 14, color: '#0f172a', fontWeight: 800, lineHeight: 1.3, maxWidth: 190 }}>
-            {name ?? 'Unnamed disaster event'}
+          <div style={{ ...popupLabelStyle(), marginBottom: 6 }}>{model.sourceLabel}</div>
+          <div style={{ fontSize: 14, color: model.titleAccent ?? '#0f172a', fontWeight: 800, lineHeight: 1.3, maxWidth: 190 }}>
+            {model.title}
           </div>
+          {model.sourceDetail && (
+            <div style={{ marginTop: 4, fontSize: 11, color: '#64748b', fontWeight: 700 }}>
+              {model.sourceDetail}
+            </div>
+          )}
         </div>
         <div
           style={{
-            minWidth: 56,
+            minWidth: 72,
             padding: '5px 8px',
             borderRadius: 999,
-            backgroundColor: `${hazardColor}22`,
-            border: `1px solid ${hazardColor}44`,
+            backgroundColor: `${model.hazardAccent}22`,
+            border: `1px solid ${model.hazardAccent}44`,
             textAlign: 'center',
           }}
         >
           <div style={{ fontSize: 10, color: '#64748b', fontWeight: 700, letterSpacing: 0.6, textTransform: 'uppercase' }}>
-            Severity
+            Hazard
           </div>
-          <div style={{ fontSize: 12, color: hazardColor, fontWeight: 800 }}>
-            {alertlevel ?? 'Info'}
+          <div style={{ fontSize: 12, color: model.hazardAccent, fontWeight: 800 }}>
+            {model.hazardLabel}
           </div>
         </div>
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-        <span
+
+      {model.summary && (
+        <div style={{ ...popupValueStyle(), marginBottom: 12 }}>
+          {model.summary}
+        </div>
+      )}
+
+      {primaryFields.length > 0 && (
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: secondaryFields.length > 0 ? 10 : 0 }}>
+          {primaryFields.map(field => (
+            <div key={field.label}>
+              <div style={popupLabelStyle()}>{field.label}</div>
+              <div style={{ ...popupValueStyle(field.emphasis), color: field.accent ?? '#0f172a' }}>
+                {field.value}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {secondaryFields.length > 0 && (
+        <div style={{ display: 'grid', gap: 10 }}>
+          {secondaryFields.map(field => (
+            <div key={field.label}>
+              <div style={popupLabelStyle()}>{field.label}</div>
+              <div style={{ ...popupValueStyle(field.emphasis), color: field.accent ?? '#0f172a' }}>
+                {field.value}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {model.link && (
+        <a
+          href={model.link.href}
+          target="_blank"
+          rel="noreferrer"
           style={{
-            width: severityRadius,
-            height: severityRadius,
-            borderRadius: '50%',
-            backgroundColor: hazardColor,
+            fontSize: 12,
+            color: '#2563eb',
+            fontWeight: 700,
+            textDecoration: 'none',
+            marginTop: 12,
             display: 'inline-block',
-            boxShadow: `0 0 0 4px ${hazardColor}22`,
           }}
-        />
-        <span style={{ fontSize: 12, color: '#334155', fontWeight: 700 }}>
-          {eventtype ?? 'Unknown'} hazard
-        </span>
-      </div>
-      <div style={{ display: 'grid', gap: 10 }}>
-        <div>
-          <div style={popupLabelStyle()}>Country</div>
-          <div style={popupValueStyle(true)}>
-            {country ?? 'Unknown'}
-          </div>
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-          <div>
-            <div style={popupLabelStyle()}>Source</div>
-            <div style={popupValueStyle()}>
-              {source ?? 'Unknown'}
-            </div>
-          </div>
-          <div>
-            <div style={popupLabelStyle()}>Time</div>
-            <div style={popupValueStyle()}>
-              {dateRangeText}
-            </div>
-          </div>
-        </div>
-        <div>
-          <div style={popupLabelStyle()}>Detail</div>
-          <div style={popupValueStyle()}>
-            {severitydata?.severitytext ?? 'Unknown'}
-          </div>
-        </div>
-        {url?.report && (
-          <a
-            href={url.report}
-            target="_blank"
-            rel="noreferrer"
-            style={{
-              fontSize: 12,
-              color: '#2563eb',
-              fontWeight: 700,
-              textDecoration: 'none',
-              marginTop: 2,
-            }}
-          >
-            View GDACS report
-          </a>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function FirePopupContent({
-  acq_date,
-  acq_time,
-  brightness,
-  confidence,
-  daynight,
-  frp,
-  satellite,
-}: FireProperties) {
-  const formattedTime = acq_time
-    ? `${acq_time.padStart(4, '0').slice(0, 2)}:${acq_time.padStart(4, '0').slice(2)}`
-    : 'Unknown';
-
-  return (
-    <div style={popupCardStyle(240)}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 10 }}>
-        <div>
-          <div style={{ ...popupLabelStyle(), marginBottom: 6 }}>Wildfire Hotspot</div>
-          <div style={{ fontSize: 14, color: '#0f172a', fontWeight: 800, lineHeight: 1.3, maxWidth: 190 }}>
-            FIRMS active fire detection
-          </div>
-        </div>
-        <div style={{ fontSize: 12, color: getHazardColor('wildfire'), fontWeight: 800 }}>
-          FRP {frp.toFixed(1)}
-        </div>
-      </div>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-        <div>
-          <div style={popupLabelStyle()}>Satellite</div>
-          <div style={popupValueStyle(true)}>{satellite ?? 'Unknown'}</div>
-        </div>
-        <div>
-          <div style={popupLabelStyle()}>Confidence</div>
-          <div style={{ ...popupValueStyle(true), color: getHazardColor('wildfire') }}>
-            {Math.round(confidence)}%
-          </div>
-        </div>
-        <div>
-          <div style={popupLabelStyle()}>Brightness</div>
-          <div style={popupValueStyle()}>{brightness.toFixed(1)} K</div>
-        </div>
-        <div>
-          <div style={popupLabelStyle()}>Day / Night</div>
-          <div style={popupValueStyle()}>{daynight === 'N' ? 'Night' : 'Day'}</div>
-        </div>
-        <div>
-          <div style={popupLabelStyle()}>Date</div>
-          <div style={popupValueStyle()}>{acq_date || 'Unknown'}</div>
-        </div>
-        <div>
-          <div style={popupLabelStyle()}>Time</div>
-          <div style={popupValueStyle()}>{formattedTime} UTC</div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function EonetPopupContent({
-  categoryLabel,
-  description,
-  geometryDate,
-  hazardKind,
-  sourceLabel,
-  title,
-}: EonetProperties) {
-  const accent = getHazardColor(hazardKind);
-
-  return (
-    <div style={popupCardStyle(240)}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 10 }}>
-        <div>
-          <div style={{ ...popupLabelStyle(), marginBottom: 6 }}>Natural Event</div>
-          <div style={{ fontSize: 14, color: '#0f172a', fontWeight: 800, lineHeight: 1.3, maxWidth: 190 }}>
-            {title ?? 'Unnamed event'}
-          </div>
-        </div>
-        <div style={{ fontSize: 12, color: accent, fontWeight: 800 }}>
-          {categoryLabel ?? 'Event'}
-        </div>
-      </div>
-      <div style={{ display: 'grid', gap: 10 }}>
-        <div>
-          <div style={popupLabelStyle()}>Category</div>
-          <div style={{ ...popupValueStyle(true), color: accent }}>{categoryLabel ?? 'Natural Event'}</div>
-        </div>
-        <div>
-          <div style={popupLabelStyle()}>Source</div>
-          <div style={popupValueStyle()}>{sourceLabel ?? 'NASA EONET'}</div>
-        </div>
-        <div>
-          <div style={popupLabelStyle()}>Date</div>
-          <div style={popupValueStyle()}>{geometryDate ? new Date(geometryDate).toLocaleString() : 'Unknown'}</div>
-        </div>
-        {description && (
-          <div>
-            <div style={popupLabelStyle()}>Detail</div>
-            <div style={popupValueStyle()}>{description}</div>
-          </div>
-        )}
-      </div>
+        >
+          {model.link.label}
+        </a>
+      )}
     </div>
   );
 }
