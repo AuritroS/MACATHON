@@ -21,6 +21,7 @@ const USGS_URL =
   "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=now-24hours&minmagnitude=2.5";
 const GDACS_URL =
   "https://www.gdacs.org/gdacsapi/api/Events/geteventlist/EVENTS4APP";
+const FIRMS_SOURCE = "MODIS_NRT";
 
 // ── Layer registry ────────────────────────────────────────────────────────
 // Add future layers here; the tray renders rows automatically.
@@ -32,6 +33,7 @@ interface LayerConfig {
 const LAYER_CONFIGS: LayerConfig[] = [
   { id: "earthquakes", label: "Earthquakes", color: "#f59e0b" },
   { id: "gdacs", label: "Global Disasters", color: "#ef4444" },
+  { id: "wildfires", label: "Wildfires", color: "#ef4444" },
 ];
 
 type HazardKind =
@@ -119,6 +121,19 @@ interface GdacsProperties {
   };
 }
 
+interface FireProperties {
+  latitude: number;
+  longitude: number;
+  brightness: number;
+  confidence: number;
+  frp: number;
+  acq_date: string;
+  acq_time: string;
+  satellite?: string;
+  daynight?: string;
+  hazardKind: "wildfire";
+}
+
 function getHazardKindFromGdacsEventType(eventType?: string): HazardKind {
   switch (eventType) {
     case "EQ":
@@ -187,6 +202,98 @@ function normalizeGdacsGeometry(
 
   if (areaFeatures.length === 0) return null;
   return { type: "FeatureCollection", features: areaFeatures };
+}
+
+function parseCsvLine(line: string): string[] {
+  const result: string[] = [];
+  let current = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < line.length; i++) {
+    const char = line[i];
+
+    if (char === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+      continue;
+    }
+
+    if (char === "," && !inQuotes) {
+      result.push(current);
+      current = "";
+      continue;
+    }
+
+    current += char;
+  }
+
+  result.push(current);
+  return result;
+}
+
+function parseFirmsCsv(csvText: string): GeoJSON.FeatureCollection {
+  const lines = csvText.trim().split(/\r?\n/);
+  if (lines.length < 2) {
+    return { type: "FeatureCollection", features: [] };
+  }
+
+  const headers = parseCsvLine(lines[0]);
+  const features = lines
+    .slice(1)
+    .map((line) => {
+      const cols = parseCsvLine(line);
+      const row = Object.fromEntries(
+        headers.map((header, idx) => [header, cols[idx] ?? ""]),
+      );
+      const latitude = Number.parseFloat(row.latitude);
+      const longitude = Number.parseFloat(row.longitude);
+      const brightness = Number.parseFloat(row.brightness ?? row.bright_ti4 ?? "0");
+      const confidence = Number.parseFloat(row.confidence ?? "0");
+      const frp = Number.parseFloat(row.frp ?? "0");
+
+      if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+        return null;
+      }
+
+      const properties: FireProperties = {
+        latitude,
+        longitude,
+        brightness: Number.isFinite(brightness) ? brightness : 0,
+        confidence: Number.isFinite(confidence) ? confidence : 0,
+        frp: Number.isFinite(frp) ? frp : 0,
+        acq_date: row.acq_date ?? "",
+        acq_time: row.acq_time ?? "",
+        satellite: row.satellite,
+        daynight: row.daynight,
+        hazardKind: "wildfire",
+      };
+
+      return {
+        type: "Feature" as const,
+        geometry: {
+          type: "Point" as const,
+          coordinates: [longitude, latitude],
+        },
+        properties,
+      };
+    })
+    .filter(
+      (
+        feature,
+      ): feature is GeoJSON.Feature<GeoJSON.Point, FireProperties> => feature != null,
+    )
+    .sort((a, b) => {
+      const frpDelta = (b.properties?.frp ?? 0) - (a.properties?.frp ?? 0);
+      if (frpDelta !== 0) return frpDelta;
+      return (b.properties?.confidence ?? 0) - (a.properties?.confidence ?? 0);
+    })
+    .slice(0, 2500);
+
+  return { type: "FeatureCollection", features };
 }
 
 function statusColor(status: string): string {
@@ -451,6 +558,106 @@ function GdacsCard({
   );
 }
 
+function FireCard({
+  fire,
+  onClose,
+}: {
+  fire: FireProperties;
+  onClose: () => void;
+}) {
+  const formattedTime = fire.acq_time
+    ? `${fire.acq_time.padStart(4, "0").slice(0, 2)}:${fire.acq_time
+        .padStart(4, "0")
+        .slice(2)}`
+    : "Unknown";
+
+  return (
+    <View
+      style={[
+        styles.detailCard,
+        { borderTopWidth: 3, borderTopColor: getHazardColor("wildfire") },
+      ]}
+    >
+      <View style={styles.detailHeader}>
+        <View style={styles.detailTitleBlock}>
+          <Text style={styles.detailEyebrow}>WILDFIRE HOTSPOT</Text>
+          <Text style={styles.detailName} numberOfLines={2}>
+            FIRMS active fire detection
+          </Text>
+        </View>
+        <TouchableOpacity
+          onPress={onClose}
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        >
+          <Text style={styles.closeBtn}>✕</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.detailBadgeRow}>
+        <View
+          style={[
+            styles.softBadge,
+            {
+              backgroundColor: `${getHazardColor("wildfire")}22`,
+              borderColor: `${getHazardColor("wildfire")}44`,
+            },
+          ]}
+        >
+          <View
+            style={[
+              styles.softBadgeDot,
+              { backgroundColor: getHazardColor("wildfire") },
+            ]}
+          />
+          <Text
+            style={[
+              styles.softBadgeText,
+              { color: getHazardColor("wildfire") },
+            ]}
+          >
+            Wildfire
+          </Text>
+        </View>
+        <View style={styles.severityBadge}>
+          <Text style={styles.severityLabel}>FRP</Text>
+          <Text style={styles.severityValue}>{fire.frp.toFixed(1)}</Text>
+        </View>
+      </View>
+
+      <View style={styles.detailGrid}>
+        <View style={styles.detailItem}>
+          <Text style={styles.detailLabel}>SATELLITE</Text>
+          <Text style={styles.detailValueStrong}>
+            {fire.satellite ?? "Unknown"}
+          </Text>
+        </View>
+        <View style={styles.detailItem}>
+          <Text style={styles.detailLabel}>CONFIDENCE</Text>
+          <Text style={styles.detailValue}>{Math.round(fire.confidence)}%</Text>
+        </View>
+        <View style={styles.detailItem}>
+          <Text style={styles.detailLabel}>BRIGHTNESS</Text>
+          <Text style={styles.detailValue}>{fire.brightness.toFixed(1)} K</Text>
+        </View>
+        <View style={styles.detailItem}>
+          <Text style={styles.detailLabel}>DAY / NIGHT</Text>
+          <Text style={styles.detailValue}>
+            {fire.daynight === "N" ? "Night" : "Day"}
+          </Text>
+        </View>
+        <View style={styles.detailItem}>
+          <Text style={styles.detailLabel}>DATE</Text>
+          <Text style={styles.detailValue}>{fire.acq_date || "Unknown"}</Text>
+        </View>
+        <View style={styles.detailItem}>
+          <Text style={styles.detailLabel}>TIME</Text>
+          <Text style={styles.detailValue}>{formattedTime} UTC</Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
 export default function DashboardScreen() {
   const [packets, setPackets] = useState<EmergencyPacket[]>([]);
   const [loading, setLoading] = useState(true);
@@ -480,6 +687,10 @@ export default function DashboardScreen() {
     null,
   );
   const gdacsCardAnim = useRef(new Animated.Value(0)).current;
+  const [fireData, setFireData] =
+    useState<GeoJSON.FeatureCollection | null>(null);
+  const [fireSelected, setFireSelected] = useState<FireProperties | null>(null);
+  const fireCardAnim = useRef(new Animated.Value(0)).current;
 
   // ── Layer tray ────────────────────────────────────────────────────────
   // Keyed by LayerConfig.id — extend LAYER_CONFIGS above to add more layers.
@@ -515,6 +726,7 @@ export default function DashboardScreen() {
       setGdacsGeometryKey(null);
       setGdacsGeometryColor(null);
     }
+    if (id === "wildfires" && fireSelected) deselectFire();
   }
 
   // ── Locate ────────────────────────────────────────────────────────────
@@ -616,6 +828,31 @@ export default function DashboardScreen() {
     return () => clearInterval(timerId);
   }, []);
 
+  useEffect(() => {
+    async function fetchFires() {
+      const mapKey = process.env.EXPO_PUBLIC_FIRMS_MAP_KEY;
+      if (!mapKey) {
+        setFireData({ type: "FeatureCollection", features: [] });
+        return;
+      }
+
+      try {
+        const res = await fetch(
+          `https://firms.modaps.eosdis.nasa.gov/api/area/csv/${mapKey}/${FIRMS_SOURCE}/world/1`,
+        );
+        if (!res.ok) return;
+        const csvText = await res.text();
+        setFireData(parseFirmsCsv(csvText));
+      } catch {
+        // Non-critical layer — swallow fetch errors silently
+      }
+    }
+
+    fetchFires();
+    const timerId = setInterval(fetchFires, 600_000);
+    return () => clearInterval(timerId);
+  }, []);
+
   const selectEarthquake = useCallback(
     (props: EqProperties) => {
       setSelected(null);
@@ -660,6 +897,30 @@ export default function DashboardScreen() {
       useNativeDriver: true,
     }).start(() => setGdacsSelected(null));
   }, [gdacsCardAnim]);
+
+  const selectFire = useCallback(
+    (fire: FireProperties) => {
+      setSelected(null);
+      setEqSelected(null);
+      setGdacsSelected(null);
+      setFireSelected(fire);
+      Animated.spring(fireCardAnim, {
+        toValue: 1,
+        useNativeDriver: true,
+        tension: 80,
+        friction: 10,
+      }).start();
+    },
+    [fireCardAnim],
+  );
+
+  const deselectFire = useCallback(() => {
+    Animated.timing(fireCardAnim, {
+      toValue: 0,
+      duration: 180,
+      useNativeDriver: true,
+    }).start(() => setFireSelected(null));
+  }, [fireCardAnim]);
 
   // ── Supabase realtime ─────────────────────────────────────────────────
   useEffect(() => {
@@ -738,6 +999,7 @@ export default function DashboardScreen() {
     (packet: EmergencyPacket) => {
       setEqSelected(null);
       setGdacsSelected(null);
+      setFireSelected(null);
       setSelected(packet);
       Animated.spring(cardAnim, {
         toValue: 1,
@@ -772,6 +1034,10 @@ export default function DashboardScreen() {
     inputRange: [0, 1],
     outputRange: [300, 0],
   });
+  const fireCardTranslateY = fireCardAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [300, 0],
+  });
   const trayOpacity = trayAnim;
   const trayTranslateY = trayAnim.interpolate({
     inputRange: [0, 1],
@@ -784,6 +1050,7 @@ export default function DashboardScreen() {
   const noGpsCount = packets.length - packetsWithCoords.length;
   const eqVisible = layerVisibility["earthquakes"] ?? true;
   const gdacsVisible = layerVisibility["gdacs"] ?? true;
+  const fireVisible = layerVisibility["wildfires"] ?? true;
 
   return (
     <View style={styles.container}>
@@ -889,6 +1156,7 @@ export default function DashboardScreen() {
               if (selected) deselectPacket();
               if (eqSelected) deselectEarthquake();
               if (gdacsSelected) deselectGdacsEvent();
+              if (fireSelected) deselectFire();
             }}
           >
             <MapboxGL.Camera
@@ -1076,6 +1344,52 @@ export default function DashboardScreen() {
                     circleOpacity: 0.85,
                     circleStrokeWidth: 1.5,
                     circleStrokeColor: "rgba(15,23,42,0.9)",
+                  }}
+                />
+              </MapboxGL.ShapeSource>
+            )}
+
+            {fireData && fireVisible && (
+              <MapboxGL.ShapeSource
+                id="wildfire-firms"
+                shape={fireData}
+                hitbox={{ width: 24, height: 24 }}
+                onPress={(e) => {
+                  const feature = e.features[0];
+                  if (!feature) return;
+                  selectFire(feature.properties as FireProperties);
+                }}
+              >
+                <MapboxGL.CircleLayer
+                  id="wildfire-hotspots"
+                  style={{
+                    circleRadius: [
+                      "interpolate",
+                      ["linear"],
+                      ["get", "frp"],
+                      0,
+                      3,
+                      20,
+                      5,
+                      80,
+                      7,
+                      200,
+                      10,
+                    ] as any,
+                    circleColor: getHazardColor("wildfire"),
+                    circleOpacity: [
+                      "interpolate",
+                      ["linear"],
+                      ["get", "confidence"],
+                      0,
+                      0.45,
+                      50,
+                      0.65,
+                      100,
+                      0.85,
+                    ] as any,
+                    circleStrokeWidth: 1,
+                    circleStrokeColor: "rgba(255,255,255,0.35)",
                   }}
                 />
               </MapboxGL.ShapeSource>
@@ -1275,6 +1589,17 @@ export default function DashboardScreen() {
               ]}
             >
               <GdacsCard event={gdacsSelected} onClose={deselectGdacsEvent} />
+            </Animated.View>
+          )}
+
+          {fireSelected && (
+            <Animated.View
+              style={[
+                styles.cardWrapper,
+                { transform: [{ translateY: fireCardTranslateY }] },
+              ]}
+            >
+              <FireCard fire={fireSelected} onClose={deselectFire} />
             </Animated.View>
           )}
 

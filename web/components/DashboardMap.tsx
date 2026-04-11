@@ -8,6 +8,7 @@ import { EmergencyPacket, statusColor } from '@/lib/types';
 const USGS_URL =
   'https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=now-24hours&minmagnitude=2.5';
 const GDACS_URL = 'https://www.gdacs.org/gdacsapi/api/Events/geteventlist/EVENTS4APP';
+const FIRMS_SOURCE = 'MODIS_NRT';
 
 interface EqProperties {
   mag: number;
@@ -50,6 +51,25 @@ interface GdacsPopupState {
   longitude: number;
   latitude: number;
   properties: GdacsProperties;
+}
+
+interface FireProperties {
+  latitude: number;
+  longitude: number;
+  brightness: number;
+  confidence: number;
+  frp: number;
+  acq_date: string;
+  acq_time: string;
+  satellite?: string;
+  daynight?: string;
+  hazardKind: 'wildfire';
+}
+
+interface FirePopupState {
+  longitude: number;
+  latitude: number;
+  properties: FireProperties;
 }
 
 type HazardKind =
@@ -158,6 +178,89 @@ function getGdacsSeverityRadius(alertLevel?: string): number {
   return 5;
 }
 
+function parseCsvLine(line: string): string[] {
+  const result: string[] = [];
+  let current = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < line.length; i++) {
+    const char = line[i];
+
+    if (char === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+      continue;
+    }
+
+    if (char === ',' && !inQuotes) {
+      result.push(current);
+      current = '';
+      continue;
+    }
+
+    current += char;
+  }
+
+  result.push(current);
+  return result;
+}
+
+function parseFirmsCsv(csvText: string): GeoJSON.FeatureCollection {
+  const lines = csvText.trim().split(/\r?\n/);
+  if (lines.length < 2) {
+    return { type: 'FeatureCollection', features: [] };
+  }
+
+  const headers = parseCsvLine(lines[0]);
+  const features = lines
+    .slice(1)
+    .map(line => {
+      const cols = parseCsvLine(line);
+      const row = Object.fromEntries(headers.map((header, idx) => [header, cols[idx] ?? '']));
+      const latitude = Number.parseFloat(row.latitude);
+      const longitude = Number.parseFloat(row.longitude);
+      const brightness = Number.parseFloat(row.brightness ?? row.bright_ti4 ?? '0');
+      const confidence = Number.parseFloat(row.confidence ?? '0');
+      const frp = Number.parseFloat(row.frp ?? '0');
+
+      if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+        return null;
+      }
+
+      const properties: FireProperties = {
+        latitude,
+        longitude,
+        brightness: Number.isFinite(brightness) ? brightness : 0,
+        confidence: Number.isFinite(confidence) ? confidence : 0,
+        frp: Number.isFinite(frp) ? frp : 0,
+        acq_date: row.acq_date ?? '',
+        acq_time: row.acq_time ?? '',
+        satellite: row.satellite,
+        daynight: row.daynight,
+        hazardKind: 'wildfire',
+      };
+
+      return {
+        type: 'Feature' as const,
+        geometry: { type: 'Point' as const, coordinates: [longitude, latitude] },
+        properties,
+      };
+    })
+    .filter((feature): feature is GeoJSON.Feature<GeoJSON.Point, FireProperties> => feature != null)
+    .sort((a, b) => {
+      const frpDelta = (b.properties?.frp ?? 0) - (a.properties?.frp ?? 0);
+      if (frpDelta !== 0) return frpDelta;
+      return (b.properties?.confidence ?? 0) - (a.properties?.confidence ?? 0);
+    })
+    .slice(0, 2500);
+
+  return { type: 'FeatureCollection', features };
+}
+
 function popupCardStyle(minWidth: number): React.CSSProperties {
   return {
     fontFamily: 'system-ui, sans-serif',
@@ -202,6 +305,12 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
   const [eqData, setEqData] = useState<GeoJSON.FeatureCollection | null>(null);
   const [eqRadiusData, setEqRadiusData] = useState<GeoJSON.FeatureCollection | null>(null);
   const [eqPopup, setEqPopup] = useState<EqPopupState | null>(null);
+  const [fireVisible, setFireVisible] = useState(true);
+  const [fireData, setFireData] = useState<GeoJSON.FeatureCollection>({
+    type: 'FeatureCollection',
+    features: [],
+  });
+  const [firePopup, setFirePopup] = useState<FirePopupState | null>(null);
 
   // ── GDACS global disasters layer ────────────────────────────────────────
   const [gdacsVisible, setGdacsVisible] = useState(true);
@@ -252,6 +361,32 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
 
     fetchQuakes();
     const timerId = setInterval(fetchQuakes, 60_000);
+    return () => clearInterval(timerId);
+  }, []);
+
+  useEffect(() => {
+    async function fetchFires() {
+      const mapKey = process.env.NEXT_PUBLIC_FIRMS_MAP_KEY;
+      if (!mapKey) {
+        setFireData({ type: 'FeatureCollection', features: [] });
+        return;
+      }
+
+      try {
+        const res = await fetch(
+          `https://firms.modaps.eosdis.nasa.gov/api/area/csv/${mapKey}/${FIRMS_SOURCE}/world/1`,
+        );
+        if (!res.ok) return;
+
+        const csvText = await res.text();
+        setFireData(parseFirmsCsv(csvText));
+      } catch {
+        // Non-critical layer — swallow fetch errors silently
+      }
+    }
+
+    fetchFires();
+    const timerId = setInterval(fetchFires, 600_000);
     return () => clearInterval(timerId);
   }, []);
 
@@ -337,6 +472,7 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
         interactiveLayerIds={[
           ...(eqVisible ? ['earthquakes-circles'] : []),
           ...(gdacsVisible ? ['gdacs-events-circles'] : []),
+          ...(fireVisible ? ['wildfire-hotspots'] : []),
         ]}
         onClick={e => {
           const feature = e.features?.[0];
@@ -348,6 +484,7 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
               properties: feature.properties as EqProperties,
             });
             setGdacsPopup(null);
+            setFirePopup(null);
           } else if (feature?.layer?.id === 'gdacs-events-circles') {
             const coords = (feature.geometry as GeoJSON.Point).coordinates;
             const clickedProperties = feature.properties as GdacsProperties;
@@ -369,6 +506,8 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
             });
             setEqPopup(null);
             setGdacsGeometryColor(hazardColor);
+            setFirePopup(null);
+            setFirePopup(null);
 
             const geometryKey = `${properties.eventtype ?? 'unknown'}:${properties.eventid ?? 'unknown'}:${properties.episodeid ?? 'unknown'}`;
             const geometryUrl = properties.url?.geometry;
@@ -416,8 +555,21 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
                 });
             }
           } else {
+            if (feature?.layer?.id === 'wildfire-hotspots') {
+              const coords = (feature.geometry as GeoJSON.Point).coordinates;
+              setFirePopup({
+                longitude: coords[0],
+                latitude: coords[1],
+                properties: feature.properties as FireProperties,
+              });
+              setEqPopup(null);
+              setGdacsPopup(null);
+              return;
+            }
+
             setEqPopup(null);
             setGdacsPopup(null);
+            setFirePopup(null);
           }
         }}
       >
@@ -478,6 +630,33 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
                 'circle-opacity': 0.85,
                 'circle-stroke-width': 1.5,
                 'circle-stroke-color': 'rgba(15,23,42,0.9)',
+              }}
+            />
+          </Source>
+        )}
+
+        {fireVisible && (
+          <Source id="wildfire-firms" type="geojson" data={fireData}>
+            <Layer
+              id="wildfire-hotspots"
+              type="circle"
+              paint={{
+                'circle-radius': [
+                  'interpolate', ['linear'], ['get', 'frp'],
+                  0, 3,
+                  20, 5,
+                  80, 7,
+                  200, 10,
+                ] as unknown as number,
+                'circle-color': getHazardColor('wildfire'),
+                'circle-opacity': [
+                  'interpolate', ['linear'], ['get', 'confidence'],
+                  0, 0.45,
+                  50, 0.65,
+                  100, 0.85,
+                ] as unknown as number,
+                'circle-stroke-width': 1,
+                'circle-stroke-color': 'rgba(255,255,255,0.35)',
               }}
             />
           </Source>
@@ -582,6 +761,19 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
             style={{ opacity: 0.94 }}
           >
             <GdacsPopupContent {...gdacsPopup.properties} />
+          </Popup>
+        )}
+
+        {firePopup && (
+          <Popup
+            longitude={firePopup.longitude}
+            latitude={firePopup.latitude}
+            onClose={() => setFirePopup(null)}
+            closeOnClick={false}
+            maxWidth="280px"
+            style={{ opacity: 0.94 }}
+          >
+            <FirePopupContent {...firePopup.properties} />
           </Popup>
         )}
 
@@ -705,6 +897,41 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
           }}
         />
         Global Disasters
+      </button>
+
+      <button
+        onClick={() => { setFireVisible(v => !v); setFirePopup(null); }}
+        style={{
+          position: 'absolute',
+          top: 10,
+          left: 260,
+          zIndex: 10,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+          padding: '6px 12px',
+          borderRadius: 8,
+          border: `1px solid ${fireVisible ? '#ef4444' : '#334155'}`,
+          backgroundColor: fireVisible ? 'rgba(239,68,68,0.15)' : 'rgba(15,23,42,0.85)',
+          color: fireVisible ? '#f87171' : '#64748b',
+          fontSize: 13,
+          fontWeight: 600,
+          cursor: 'pointer',
+          backdropFilter: 'blur(4px)',
+          transition: 'all 0.15s ease',
+        }}
+      >
+        <span
+          style={{
+            width: 8,
+            height: 8,
+            borderRadius: '50%',
+            backgroundColor: fireVisible ? '#ef4444' : '#334155',
+            display: 'inline-block',
+            flexShrink: 0,
+          }}
+        />
+        Wildfires
       </button>
     </div>
   );
@@ -868,6 +1095,64 @@ function GdacsPopupContent({
             View GDACS report
           </a>
         )}
+      </div>
+    </div>
+  );
+}
+
+function FirePopupContent({
+  acq_date,
+  acq_time,
+  brightness,
+  confidence,
+  daynight,
+  frp,
+  satellite,
+}: FireProperties) {
+  const formattedTime = acq_time
+    ? `${acq_time.padStart(4, '0').slice(0, 2)}:${acq_time.padStart(4, '0').slice(2)}`
+    : 'Unknown';
+
+  return (
+    <div style={popupCardStyle(240)}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 10 }}>
+        <div>
+          <div style={{ ...popupLabelStyle(), marginBottom: 6 }}>Wildfire Hotspot</div>
+          <div style={{ fontSize: 14, color: '#0f172a', fontWeight: 800, lineHeight: 1.3, maxWidth: 190 }}>
+            FIRMS active fire detection
+          </div>
+        </div>
+        <div style={{ fontSize: 12, color: getHazardColor('wildfire'), fontWeight: 800 }}>
+          FRP {frp.toFixed(1)}
+        </div>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        <div>
+          <div style={popupLabelStyle()}>Satellite</div>
+          <div style={popupValueStyle(true)}>{satellite ?? 'Unknown'}</div>
+        </div>
+        <div>
+          <div style={popupLabelStyle()}>Confidence</div>
+          <div style={{ ...popupValueStyle(true), color: getHazardColor('wildfire') }}>
+            {Math.round(confidence)}%
+          </div>
+        </div>
+        <div>
+          <div style={popupLabelStyle()}>Brightness</div>
+          <div style={popupValueStyle()}>{brightness.toFixed(1)} K</div>
+        </div>
+        <div>
+          <div style={popupLabelStyle()}>Day / Night</div>
+          <div style={popupValueStyle()}>{daynight === 'N' ? 'Night' : 'Day'}</div>
+        </div>
+        <div>
+          <div style={popupLabelStyle()}>Date</div>
+          <div style={popupValueStyle()}>{acq_date || 'Unknown'}</div>
+        </div>
+        <div>
+          <div style={popupLabelStyle()}>Time</div>
+          <div style={popupValueStyle()}>{formattedTime} UTC</div>
+        </div>
       </div>
     </div>
   );
