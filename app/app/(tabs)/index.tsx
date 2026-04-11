@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useRef } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from "react";
 import {
   View,
   Text,
@@ -7,18 +7,25 @@ import {
   Alert,
   Switch,
   ScrollView,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
-import { initOutbox, writeToOutbox, getUnsyncedCount } from '@/lib/outbox';
+  ActivityIndicator,
+  TextInput,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { router } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import { initOutbox, writeToOutbox, getUnsyncedCount } from "@/lib/outbox";
 import {
   start as startConnectivity,
   getCurrentTier,
   subscribe,
   ConnectivityTier,
-} from '@/lib/connectivity-manager';
-import { buildPacket } from '@/lib/packet-builder';
-import { getLocalProfile } from '@/lib/profile-store';
+} from "@/lib/connectivity-manager";
+import {
+  buildPacket,
+  type Severity,
+  type TriageData,
+} from "@/lib/packet-builder";
+import { getLocalProfile } from "@/lib/profile-store";
 import {
   startSyncWorker,
   flushOutbox,
@@ -26,34 +33,129 @@ import {
   getLastDelivery,
   subscribeDelivery,
   DeliveryInfo,
-} from '@/lib/sync-worker';
-import { useTheme, statusColors, hazardColors } from '@/lib/tokens';
-import { chrome, radius, spacing, typography } from '@/lib/design-system';
+} from "@/lib/sync-worker";
+import { useTheme, statusColors, hazardColors } from "@/lib/tokens";
+import { chrome, radius, spacing } from "@/lib/design-system";
 
-function getDisplayTier(
-  tier: ConnectivityTier,
-  satMode: boolean
-): 'ONLINE' | 'OFFLINE' | 'SATELLITE' | 'MESH' {
-  if (tier === 'offline' || tier === 'degraded') return 'OFFLINE';
-  if (satMode) return 'SATELLITE';
-  return 'ONLINE';
+type TransportMode = "direct" | "queued" | "relay" | "offline";
+type ConfirmationState =
+  | {
+      kind: "SAFE" | "DANGER";
+      message: string;
+    }
+  | null;
+
+const SEVERITIES: { key: Severity; label: string }[] = [
+  { key: "low", label: "Low" },
+  { key: "medium", label: "Medium" },
+  { key: "high", label: "High" },
+  { key: "critical", label: "Critical" },
+];
+
+function getNetworkLabel(tier: ConnectivityTier): {
+  label: string;
+  detail: string;
+  accent: string;
+  icon: keyof typeof Ionicons.glyphMap;
+} {
+  if (tier === "direct") {
+    return {
+      label: "Online",
+      detail: "Connected. Ready to transmit.",
+      accent: statusColors.SAFE,
+      icon: "wifi",
+    };
+  }
+
+  if (tier === "degraded") {
+    return {
+      label: "Unstable",
+      detail: "Connection unstable. Delivery may be delayed.",
+      accent: hazardColors.storm,
+      icon: "warning",
+    };
+  }
+
+  return {
+    label: "Offline",
+    detail: "No connection available. Updates will queue until restored.",
+    accent: statusColors.DANGER,
+    icon: "cloud-offline",
+  };
 }
 
-function tierColor(display: 'ONLINE' | 'OFFLINE' | 'SATELLITE' | 'MESH'): string {
-  if (display === 'ONLINE') return statusColors.SAFE;
-  if (display === 'SATELLITE') return hazardColors.storm; // orange
-  if (display === 'MESH') return hazardColors.volcano; // purple
-  return statusColors.DANGER;
+function getTransportMode(
+  tier: ConnectivityTier,
+  relayMode: boolean,
+  unsyncedCount: number,
+): {
+  mode: TransportMode;
+  label: string;
+  detail: string;
+  accent: string;
+} {
+  if (relayMode) {
+    return {
+      mode: "relay",
+      label: "Delay Relay",
+      detail: "Store-and-forward relay is active.",
+      accent: hazardColors.storm,
+    };
+  }
+
+  if (tier === "direct" && unsyncedCount === 0) {
+    return {
+      mode: "direct",
+      label: "Direct",
+      detail: "Transmitting directly to network.",
+      accent: statusColors.SAFE,
+    };
+  }
+
+  if (unsyncedCount > 0) {
+    return {
+      mode: "queued",
+      label: "Queued",
+      detail: "Updates queued locally pending connection.",
+      accent: hazardColors.flood,
+    };
+  }
+
+  return {
+    mode: "offline",
+    label: "Waiting",
+    detail: "Awaiting connection.",
+    accent: statusColors.DANGER,
+  };
+}
+
+function formatDeliveryTime(delivery: DeliveryInfo | null): string {
+  if (!delivery) return "No delivery yet";
+  return new Date(delivery.deliveredAt).toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 export default function EmergencyScreen() {
   const theme = useTheme();
   const [connTier, setConnTier] = useState<ConnectivityTier>(getCurrentTier());
   const [unsyncedCount, setUnsyncedCount] = useState(0);
-  const [lastDelivery, setLastDelivery] = useState<DeliveryInfo | null>(getLastDelivery());
-  const [satMode, setSatMode] = useState(false);
-  const [sending, setSending] = useState(false);
+  const [lastDelivery, setLastDelivery] = useState<DeliveryInfo | null>(
+    getLastDelivery(),
+  );
+  const [relayMode, setRelayModeState] = useState(false);
+  const [sendingKind, setSendingKind] = useState<"SAFE" | "DANGER" | null>(null);
+  const [confirmation, setConfirmation] = useState<ConfirmationState>(null);
+  const [triageOpen, setTriageOpen] = useState(false);
+  const [isTrapped, setIsTrapped] = useState(false);
+  const [needsMedical, setNeedsMedical] = useState(false);
+  const [canMove, setCanMove] = useState(true);
+  const [peopleCount, setPeopleCount] = useState(1);
+  const [severity, setSeverity] = useState<Severity>("high");
+  const [note, setNote] = useState("");
   const initialized = useRef(false);
+  const confirmationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const refreshCount = useCallback(async () => {
     const count = await getUnsyncedCount();
@@ -70,12 +172,12 @@ export default function EmergencyScreen() {
       refreshCount();
     });
 
-    const unsubTier = subscribe(newTier => {
+    const unsubTier = subscribe((newTier) => {
       setConnTier(newTier);
       refreshCount();
     });
 
-    const unsubDelivery = subscribeDelivery(info => {
+    const unsubDelivery = subscribeDelivery((info) => {
       setLastDelivery(info);
       refreshCount();
     });
@@ -86,167 +188,651 @@ export default function EmergencyScreen() {
       unsubTier();
       unsubDelivery();
       clearInterval(countInterval);
+      if (confirmationTimerRef.current) {
+        clearTimeout(confirmationTimerRef.current);
+      }
     };
   }, [refreshCount]);
 
-  const handleStatus = useCallback(
-    async (status: 'SAFE' | 'DANGER') => {
-      if (sending) return;
-
-      // DANGER → triage screen
-      if (status === 'DANGER') {
-        router.push('/triage');
-        return;
+  const showConfirmation = useCallback(
+    (kind: "SAFE" | "DANGER", message: string) => {
+      setConfirmation({ kind, message });
+      if (confirmationTimerRef.current) {
+        clearTimeout(confirmationTimerRef.current);
       }
-
-      const profile = await getLocalProfile();
-      setSending(true);
-      try {
-        const packet = await buildPacket({ status, displayName: profile?.display_name ?? undefined });
-        await writeToOutbox(packet as unknown as Record<string, unknown>);
-        await refreshCount();
-        flushOutbox();
-      } catch (error) {
-        console.error('Failed to send status:', error);
-        Alert.alert('Error', 'Failed to queue status update');
-      } finally {
-        setSending(false);
-      }
+      confirmationTimerRef.current = setTimeout(() => {
+        setConfirmation(null);
+      }, 2800);
     },
-    [sending, refreshCount],
+    [],
   );
 
-  const toggleSatellite = useCallback((value: boolean) => {
-    setSatMode(value);
+  const queueStatus = useCallback(
+    async (status: "SAFE" | "DANGER") => {
+      if (sendingKind) return;
+
+      const profile = await getLocalProfile();
+      setSendingKind(status);
+
+      try {
+        const triage: TriageData | undefined =
+          status === "DANGER"
+            ? {
+                needs_medical: needsMedical,
+                is_trapped: isTrapped,
+                can_move: canMove,
+                people_count: peopleCount,
+                severity,
+              }
+            : undefined;
+
+        const packet = await buildPacket({
+          status,
+          displayName: profile?.display_name ?? undefined,
+          note: note.trim() || undefined,
+          triage,
+        });
+
+        await writeToOutbox(packet as unknown as Record<string, unknown>);
+        await refreshCount();
+        void flushOutbox();
+
+        showConfirmation(
+          status,
+          status === "DANGER"
+            ? "SOS signal sent. Triage details attached."
+            : "Safe status update sent.",
+        );
+      } catch (error) {
+        console.error("Failed to queue status:", error);
+        Alert.alert("Error", "Failed to queue status update");
+      } finally {
+        setSendingKind(null);
+      }
+    },
+    [
+      canMove,
+      isTrapped,
+      needsMedical,
+      note,
+      peopleCount,
+      refreshCount,
+      sendingKind,
+      severity,
+      showConfirmation,
+    ],
+  );
+
+  const toggleRelayMode = useCallback((value: boolean) => {
+    setRelayModeState(value);
     setSatelliteMode(value);
   }, []);
 
-  const displayTier = getDisplayTier(connTier, satMode);
-  const badgeColor = tierColor(displayTier);
+  const network = getNetworkLabel(connTier);
+  const transport = getTransportMode(connTier, relayMode, unsyncedCount);
+  const transportStages = [
+    { label: "Device", active: true, accent: theme.primary },
+    {
+      label: "Outbox",
+      active: unsyncedCount > 0 || transport.mode === "queued",
+      accent: hazardColors.flood,
+    },
+    { label: "Relay", active: transport.mode === "relay", accent: hazardColors.storm },
+    { label: "Network", active: connTier === "direct", accent: statusColors.SAFE },
+  ];
+  const confirmationAccent =
+    confirmation?.kind === "DANGER" ? statusColors.DANGER : statusColors.SAFE;
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]}>
       <ScrollView contentContainerStyle={styles.container} bounces={false}>
-        {satMode && (
-          <View style={[styles.satelliteBanner, { backgroundColor: hazardColors.storm }]}>
-            <Text style={styles.satelliteBannerText}>SATELLITE MODE ACTIVE - 20S DELAY</Text>
+        <View style={styles.headerRow}>
+          <View style={styles.headerText}>
+            <Text style={[styles.title, { color: theme.textPrimary }]}>
+              SOS Signal
+            </Text>
+            <Text style={[styles.subtitle, { color: theme.textMuted }]}>
+              Broadcast your status to your network when every second counts.
+            </Text>
           </View>
-        )}
-
-        <View style={styles.titleRow}>
-          <Text style={[styles.title, { color: theme.textPrimary }]}>Emergency Status</Text>
-          <TouchableOpacity onPress={() => router.push('/profile')} style={styles.profileBtn}>
-            <Text style={styles.profileBtnText}>👤</Text>
+          <TouchableOpacity
+            onPress={() => router.push("/profile")}
+            style={[
+              styles.profileBtn,
+              {
+                backgroundColor: theme.surface,
+                borderColor: theme.borderSubtle,
+              },
+            ]}
+          >
+            <Ionicons name="person" size={16} color={theme.textSecondary} />
           </TouchableOpacity>
         </View>
 
-        {/* Connectivity & sync status */}
         <View
           style={[
-            styles.statusCard,
-            chrome.ambientShadow,
+            styles.heroCard,
             {
               backgroundColor: theme.surface,
               borderColor: theme.borderSubtle,
             },
-          ]}>
-          <View style={[styles.tierBadge, { backgroundColor: badgeColor }]}>
-            <Text style={styles.tierText}>{displayTier}</Text>
+          ]}
+        >
+          <View style={styles.statusRow}>
+            <View
+              style={[
+                styles.statusChip,
+                {
+                  backgroundColor: `${network.accent}18`,
+                  borderColor: `${network.accent}44`,
+                },
+              ]}
+            >
+              <Ionicons name={network.icon} size={14} color={network.accent} />
+              <Text style={[styles.statusChipText, { color: network.accent }]}>
+                {network.label}
+              </Text>
+            </View>
+            <View
+              style={[
+                styles.statusChip,
+                {
+                  backgroundColor: `${transport.accent}18`,
+                  borderColor: `${transport.accent}44`,
+                },
+              ]}
+            >
+              <Ionicons name="git-network" size={14} color={transport.accent} />
+              <Text style={[styles.statusChipText, { color: transport.accent }]}>
+                {transport.label}
+              </Text>
+            </View>
           </View>
-          <Text style={[styles.statusLine, { color: theme.textMuted }]}>
-            Unsynced packets:{' '}
-            <Text style={[styles.statusHighlight, { color: theme.textSecondary }]}>{unsyncedCount}</Text>
+
+          <Text style={[styles.heroBody, { color: theme.textMuted }]}>
+            {network.detail}
           </Text>
 
-          {lastDelivery ? (
-            <>
-              <Text style={[styles.statusLine, { color: theme.textMuted }]}>Last delivery:</Text>
-              <Text style={[styles.statusLine, { color: theme.textMuted }]}>
-                {'  '}Tier:{' '}
-                <Text style={[styles.statusHighlight, { color: theme.textSecondary }]}>
-                  {lastDelivery.tier.toUpperCase()}
+          <View style={styles.metricGrid}>
+            <View
+              style={[
+                styles.metricCard,
+                {
+                  backgroundColor: theme.surfaceHigh,
+                  borderColor: theme.borderSubtle,
+                },
+              ]}
+            >
+              <Text style={[styles.metricLabel, { color: theme.textDisabled }]}>
+                Outbox
+              </Text>
+              <Text style={[styles.metricValue, { color: theme.textPrimary }]}>
+                {unsyncedCount}
+              </Text>
+              <Text style={[styles.metricMeta, { color: theme.textFaint }]}>
+                waiting locally
+              </Text>
+            </View>
+            <View
+              style={[
+                styles.metricCard,
+                {
+                  backgroundColor: theme.surfaceHigh,
+                  borderColor: theme.borderSubtle,
+                },
+              ]}
+            >
+              <Text style={[styles.metricLabel, { color: theme.textDisabled }]}>
+                Last Delivery
+              </Text>
+              <Text style={[styles.metricValue, { color: theme.textPrimary }]}>
+                {formatDeliveryTime(lastDelivery)}
+              </Text>
+              <Text style={[styles.metricMeta, { color: theme.textFaint }]}>
+                {lastDelivery
+                  ? `via ${lastDelivery.tier}`
+                  : "No deliveries yet"}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.transportStrip}>
+            {transportStages.map((stage, index) => (
+              <React.Fragment key={stage.label}>
+                <View
+                  style={[
+                    styles.transportNode,
+                    {
+                      borderColor: stage.active ? stage.accent : theme.borderSubtle,
+                      backgroundColor: stage.active
+                        ? `${stage.accent}18`
+                        : theme.surfaceLow,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.transportNodeText,
+                      {
+                        color: stage.active ? theme.textPrimary : theme.textDisabled,
+                      },
+                    ]}
+                  >
+                    {stage.label}
+                  </Text>
+                </View>
+                {index < transportStages.length - 1 ? (
+                  <View
+                    style={[
+                      styles.transportLink,
+                      {
+                        backgroundColor:
+                          transportStages[index + 1].active || stage.active
+                            ? theme.primary
+                            : theme.border,
+                      },
+                    ]}
+                  />
+                ) : null}
+              </React.Fragment>
+            ))}
+          </View>
+        </View>
+
+        <View style={styles.sectionBlock}>
+          <Text style={[styles.sectionEyebrow, { color: theme.textDisabled }]}>
+            Send Signal
+          </Text>
+
+          {confirmation ? (
+            <View
+              style={[
+                styles.confirmationCard,
+                {
+                  backgroundColor: `${confirmationAccent}16`,
+                  borderColor: `${confirmationAccent}44`,
+                },
+              ]}
+            >
+              <Ionicons
+                name="checkmark-circle"
+                size={16}
+                color={confirmationAccent}
+              />
+              <Text
+                style={[
+                  styles.confirmationText,
+                  { color: confirmationAccent },
+                ]}
+              >
+                {confirmation.message}
+              </Text>
+            </View>
+          ) : null}
+
+          <View style={styles.signalRow}>
+            <TouchableOpacity
+              style={[
+                styles.signalButton,
+                styles.signalButtonDanger,
+                sendingKind && styles.dimmed,
+              ]}
+              onPress={() => queueStatus("DANGER")}
+              disabled={sendingKind !== null}
+              activeOpacity={0.84}
+            >
+              {sendingKind === "DANGER" ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <>
+                  <Ionicons name="radio" size={18} color="#fff" />
+                  <Text style={styles.signalButtonEyebrow}>Emergency</Text>
+                  <Text style={styles.signalButtonTitle}>Send SOS</Text>
+                  <Text style={styles.signalButtonBody}>
+                    Immediate distress signal with any attached triage details.
+                  </Text>
+                </>
+              )}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.signalButton,
+                styles.signalButtonSafe,
+                sendingKind && styles.dimmed,
+              ]}
+              onPress={() => queueStatus("SAFE")}
+              disabled={sendingKind !== null}
+              activeOpacity={0.84}
+            >
+              {sendingKind === "SAFE" ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <>
+                  <Ionicons name="checkmark-circle" size={18} color="#fff" />
+                  <Text style={styles.signalButtonEyebrow}>Recovery</Text>
+                  <Text style={styles.signalButtonTitle}>Send Safe Update</Text>
+                  <Text style={styles.signalButtonBody}>
+                    Quick all-clear update for your contacts and dashboard.
+                  </Text>
+                </>
+              )}
+            </TouchableOpacity>
+          </View>
+
+          <View
+            style={[
+              styles.triageShell,
+              {
+                backgroundColor: theme.surface,
+                borderColor: theme.borderSubtle,
+              },
+            ]}
+          >
+            <TouchableOpacity
+              style={styles.triageHeader}
+              onPress={() => setTriageOpen((value) => !value)}
+              activeOpacity={0.82}
+            >
+              <View style={styles.triageHeaderText}>
+                <Text style={[styles.triageTitle, { color: theme.textPrimary }]}>
+                  Optional Triage Details
                 </Text>
-                {'  '}Attempt #{lastDelivery.attempts}
+                <Text style={[styles.triageSub, { color: theme.textMuted }]}>
+                  Keep this lightweight. Add details only if you can do it safely.
+                </Text>
+              </View>
+              <Ionicons
+                name={triageOpen ? "chevron-up" : "chevron-down"}
+                size={16}
+                color={theme.textDisabled}
+              />
+            </TouchableOpacity>
+
+            {triageOpen ? (
+              <View style={styles.triageContent}>
+                <View style={styles.triageRows}>
+                  <TriageToggleRow
+                    label="Are you trapped?"
+                    description="Use this if you are pinned, blocked in, or cannot safely leave."
+                    value={isTrapped}
+                    onPress={() => setIsTrapped((value) => !value)}
+                  />
+                  <TriageToggleRow
+                    label="Do you need medical help?"
+                    description="Use this if there are injuries, breathing issues, bleeding, or urgent care needs."
+                    value={needsMedical}
+                    onPress={() => setNeedsMedical((value) => !value)}
+                  />
+                  <TriageToggleRow
+                    label="Can you move safely?"
+                    description="Set this to no if you cannot walk, must stay sheltered, or moving is unsafe."
+                    value={canMove}
+                    onPress={() => setCanMove((value) => !value)}
+                    yesLabel="Yes"
+                    noLabel="No"
+                  />
+                </View>
+
+                <View
+                  style={[
+                    styles.peopleRow,
+                    {
+                      backgroundColor: theme.surfaceHigh,
+                      borderColor: theme.borderSubtle,
+                    },
+                  ]}
+                >
+                  <View style={styles.peopleTextBlock}>
+                    <Text style={[styles.rowTitle, { color: theme.textPrimary }]}>
+                      How many people are with you?
+                    </Text>
+                    <Text style={[styles.rowDescription, { color: theme.textMuted }]}>
+                      Include yourself and anyone nearby who needs to be counted together.
+                    </Text>
+                  </View>
+                  <View style={styles.peopleCounter}>
+                    <TouchableOpacity
+                      style={[
+                        styles.peopleCounterButton,
+                        {
+                          backgroundColor: theme.surface,
+                          borderColor: theme.borderSubtle,
+                        },
+                      ]}
+                      onPress={() => setPeopleCount((value) => Math.max(1, value - 1))}
+                    >
+                      <Text style={[styles.peopleButton, { color: theme.textSecondary }]}>
+                        -
+                      </Text>
+                    </TouchableOpacity>
+                    <Text style={[styles.peopleValue, { color: theme.textPrimary }]}>
+                      {peopleCount}
+                    </Text>
+                    <TouchableOpacity
+                      style={[
+                        styles.peopleCounterButton,
+                        {
+                          backgroundColor: theme.surface,
+                          borderColor: theme.borderSubtle,
+                        },
+                      ]}
+                      onPress={() => setPeopleCount((value) => Math.min(99, value + 1))}
+                    >
+                      <Text style={[styles.peopleButton, { color: theme.textSecondary }]}>
+                        +
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+
+                <View style={styles.severityRow}>
+                  {SEVERITIES.map((option) => (
+                    <TouchableOpacity
+                      key={option.key}
+                      style={[
+                        styles.severityPill,
+                        {
+                          backgroundColor: theme.surfaceHigh,
+                          borderColor:
+                            severity === option.key
+                              ? "rgba(203,213,225,0.30)"
+                              : theme.borderSubtle,
+                        },
+                      ]}
+                      onPress={() => setSeverity(option.key)}
+                      activeOpacity={0.82}
+                    >
+                      <View
+                        style={[
+                          styles.severityDot,
+                          {
+                            backgroundColor:
+                              severity === option.key ? "#cbd5e1" : "#64748b",
+                          },
+                        ]}
+                      />
+                      <Text
+                        style={[
+                          styles.severityText,
+                          {
+                            color:
+                              severity === option.key
+                                ? theme.textPrimary
+                                : theme.textMuted,
+                          },
+                        ]}
+                      >
+                        {option.label}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+
+                <TextInput
+                  style={[
+                    styles.notesInput,
+                    {
+                      backgroundColor: theme.surfaceHigh,
+                      borderColor: theme.borderSubtle,
+                      color: theme.textSecondary,
+                    },
+                  ]}
+                  value={note}
+                  onChangeText={setNote}
+                  placeholder="Visible injuries, blocked exits, landmarks, or any critical note"
+                  placeholderTextColor={theme.textDisabled}
+                  multiline
+                  numberOfLines={4}
+                  textAlignVertical="top"
+                  maxLength={240}
+                />
+                <Text style={[styles.notesHint, { color: theme.textDisabled }]}>
+                  {note.length}/240
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        </View>
+
+        <View style={styles.sectionBlock}>
+          <Text style={[styles.sectionEyebrow, { color: theme.textDisabled }]}>
+            Demo Controls
+          </Text>
+
+            <View
+              style={[
+                styles.demoCard,
+                {
+                  backgroundColor: "rgba(255,255,255,0.02)",
+                  borderColor: theme.borderSubtle,
+                },
+              ]}
+          >
+            <View style={styles.demoHeader}>
+              <View>
+                <Text style={[styles.demoTitle, { color: theme.textPrimary }]}>
+                  Delay-Tolerant Relay
+                </Text>
+                <Text style={[styles.demoBody, { color: theme.textMuted }]}>
+                  Simulate store-and-forward delivery under stressed network conditions.
+                </Text>
+              </View>
+              <Switch
+                value={relayMode}
+                onValueChange={toggleRelayMode}
+                trackColor={{ false: theme.surfaceHigh, true: hazardColors.storm }}
+                thumbColor="#fff"
+              />
+            </View>
+
+            <View style={styles.demoButtons}>
+              <TouchableOpacity
+                style={[
+                  styles.demoButton,
+                  {
+                    backgroundColor: "rgba(255,255,255,0.025)",
+                    borderColor: theme.borderSubtle,
+                  },
+                ]}
+                onPress={() => router.push("/mesh/send")}
+              >
+                <Text style={[styles.demoButtonTitle, { color: theme.textPrimary }]}>
+                  Field Relay Broadcast
+                </Text>
+                <Text style={[styles.demoButtonBody, { color: theme.textFaint }]}>
+                  Generate a handoff packet for nearby devices during outage scenarios.
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.demoButton,
+                  {
+                    backgroundColor: "rgba(255,255,255,0.025)",
+                    borderColor: theme.borderSubtle,
+                  },
+                ]}
+                onPress={() => router.push("/mesh/receive")}
+              >
+                <Text style={[styles.demoButtonTitle, { color: theme.textPrimary }]}>
+                  Relay Intake Station
+                </Text>
+                <Text style={[styles.demoButtonBody, { color: theme.textFaint }]}>
+                  Demonstrate a second node accepting and forwarding queued updates.
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+              <TouchableOpacity
+                style={[
+                  styles.flushButton,
+                  {
+                    backgroundColor: "rgba(106,178,255,0.08)",
+                    borderColor: theme.borderSubtle,
+                  },
+                ]}
+              onPress={() => void flushOutbox()}
+            >
+              <Ionicons name="refresh" size={15} color={theme.primary} />
+              <Text style={[styles.flushButtonText, { color: theme.primary }]}>
+                Retry Outbox Now
               </Text>
-              <Text style={[styles.statusSmall, { color: theme.textFaint }]}>
-                {new Date(lastDelivery.deliveredAt).toLocaleTimeString()}
-              </Text>
-            </>
-          ) : (
-            <Text style={[styles.statusLine, { color: theme.textMuted }]}>No deliveries yet</Text>
-          )}
-        </View>
-
-        {/* Primary action buttons */}
-        <View style={styles.buttonRow}>
-          <TouchableOpacity
-            style={[styles.actionButton, { backgroundColor: statusColors.SAFE }, sending && styles.dimmed]}
-            onPress={() => handleStatus('SAFE')}
-            disabled={sending}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.actionButtonText}>SAFE</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.actionButton, { backgroundColor: statusColors.DANGER }, sending && styles.dimmed]}
-            onPress={() => handleStatus('DANGER')}
-            disabled={sending}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.actionButtonText}>DANGER</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Satellite mode toggle */}
-        <View
-          style={[
-            styles.toggleRow,
-            {
-              backgroundColor: theme.surface,
-              borderColor: theme.borderSubtle,
-            },
-          ]}>
-          <Text style={[styles.toggleLabel, { color: theme.textSecondary }]}>Satellite Mode (demo)</Text>
-          <Switch
-            value={satMode}
-            onValueChange={toggleSatellite}
-            trackColor={{ false: theme.surfaceHigh, true: hazardColors.storm }}
-            thumbColor="#fff"
-          />
-        </View>
-
-        {/* Mesh relay buttons */}
-        <View style={styles.meshRow}>
-          <TouchableOpacity
-            style={[
-              styles.meshButton,
-              {
-                backgroundColor: theme.surface,
-                borderColor: theme.borderSubtle,
-              },
-            ]}
-            onPress={() => router.push('/mesh/send')}
-          >
-            <Text style={[styles.meshButtonText, { color: theme.textSecondary }]}>QR Send</Text>
-            <Text style={[styles.meshButtonSub, { color: theme.textFaint }]}>Broadcast packet</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[
-              styles.meshButton,
-              {
-                backgroundColor: theme.surface,
-                borderColor: theme.borderSubtle,
-              },
-            ]}
-            onPress={() => router.push('/mesh/receive')}
-          >
-            <Text style={[styles.meshButtonText, { color: theme.textSecondary }]}>QR Receive</Text>
-            <Text style={[styles.meshButtonSub, { color: theme.textFaint }]}>Relay for others</Text>
-          </TouchableOpacity>
+            </TouchableOpacity>
+          </View>
         </View>
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+function TriageToggleRow({
+  label,
+  description,
+  value,
+  onPress,
+  yesLabel = "Yes",
+  noLabel = "No",
+}: {
+  label: string;
+  description: string;
+  value: boolean;
+  onPress: () => void;
+  yesLabel?: string;
+  noLabel?: string;
+}) {
+  return (
+    <TouchableOpacity
+      style={[
+        styles.toggleRowCard,
+        value && {
+          borderColor: "rgba(203,213,225,0.28)",
+          backgroundColor: "rgba(255,255,255,0.06)",
+        },
+      ]}
+      onPress={onPress}
+      activeOpacity={0.82}
+    >
+      <View style={styles.toggleRowText}>
+        <Text style={styles.rowTitle}>{label}</Text>
+        <Text style={styles.rowDescription}>{description}</Text>
+      </View>
+      <View style={styles.toggleRowState}>
+        <Text
+          style={[
+            styles.toggleValue,
+            value ? { color: "#e2e8f0" } : { color: "#94a3b8" },
+          ]}
+        >
+          {value ? yesLabel : noLabel}
+        </Text>
+        <Ionicons
+          name={value ? "checkmark-circle" : "ellipse-outline"}
+          size={18}
+          color={value ? "#cbd5e1" : "#64748b"}
+        />
+      </View>
+    </TouchableOpacity>
   );
 }
 
@@ -255,108 +841,386 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   container: {
-    padding: spacing.xl,
-    paddingTop: spacing.xxl,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg,
+    paddingBottom: 96,
+    gap: spacing.lg,
   },
-  satelliteBanner: {
-    borderRadius: radius.md,
-    padding: spacing.md,
-    marginBottom: spacing.lg,
-    alignItems: 'center',
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: spacing.md,
   },
-  satelliteBannerText: {
-    color: '#000',
-    ...typography.label,
+  headerText: {
+    flex: 1,
+    gap: 3,
+  },
+  title: {
     fontSize: 13,
-    letterSpacing: 1.2,
+    lineHeight: 15,
+    fontWeight: "800",
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
   },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.xl,
+  subtitle: {
+    fontSize: 12,
+    lineHeight: 16,
+    paddingRight: spacing.md,
   },
-  title: typography.screenTitle,
   profileBtn: {
-    padding: spacing.xs,
-  },
-  profileBtnText: {
-    fontSize: 24,
-  },
-  statusCard: {
-    borderRadius: radius.xl,
+    width: 32,
+    height: 32,
+    borderRadius: radius.md,
     borderWidth: chrome.cardBorderWidth,
-    padding: spacing.lg,
-    marginBottom: 28,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  heroCard: {
+    borderRadius: radius.lg,
+    borderWidth: chrome.cardBorderWidth,
+    padding: spacing.md,
+    gap: spacing.sm,
+    ...chrome.ambientShadow,
+  },
+  statusRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+  },
+  statusChip: {
+    flexDirection: "row",
+    alignItems: "center",
     gap: 6,
-  },
-  tierBadge: {
-    alignSelf: 'flex-start',
     borderRadius: radius.pill,
-    paddingHorizontal: 12,
+    borderWidth: 1,
+    paddingHorizontal: 8,
     paddingVertical: 5,
-    marginBottom: 4,
   },
-  tierText: {
-    color: '#fff',
-    ...typography.label,
-    fontSize: 12,
+  statusChipText: {
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.5,
+    textTransform: "uppercase",
   },
-  statusLine: {
-    ...typography.body,
+  heroTitle: {
+    fontSize: 11,
+    lineHeight: 13,
+    fontWeight: "700",
   },
-  statusHighlight: {
-    ...typography.bodyStrong,
+  heroBody: {
+    fontSize: 11,
+    lineHeight: 15,
   },
-  statusSmall: {
-    fontSize: 12,
+  metricGrid: {
+    flexDirection: "row",
+    gap: spacing.xs,
   },
-  buttonRow: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    marginBottom: spacing.xl,
-  },
-  actionButton: {
+  metricCard: {
     flex: 1,
-    height: 130,
-    borderRadius: radius.xl,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dimmed: { opacity: 0.4 },
-  actionButtonText: {
-    color: '#fff',
-    ...typography.metric,
-    letterSpacing: 1.5,
-  },
-  toggleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderRadius: radius.lg,
+    borderRadius: radius.md,
     borderWidth: chrome.cardBorderWidth,
-    padding: spacing.lg,
-    marginBottom: 14,
+    padding: spacing.sm,
+    gap: 2,
   },
-  toggleLabel: {
-    ...typography.bodyStrong,
+  metricLabel: {
+    fontSize: 9,
+    lineHeight: 11,
+    fontWeight: "800",
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
   },
-  meshRow: {
-    flexDirection: 'row',
+  metricValue: {
+    fontSize: 14,
+    lineHeight: 16,
+    fontWeight: "800",
+  },
+  metricMeta: {
+    fontSize: 10,
+    lineHeight: 13,
+  },
+  transportStrip: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  transportNode: {
+    minWidth: 54,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    alignItems: "center",
+  },
+  transportNodeText: {
+    fontSize: 9,
+    fontWeight: "700",
+  },
+  transportLink: {
+    flex: 1,
+    height: 2,
+    opacity: 0.65,
+  },
+  sectionBlock: {
+    gap: spacing.sm,
+  },
+  sectionEyebrow: {
+    fontSize: 10,
+    lineHeight: 12,
+    fontWeight: "800",
+    letterSpacing: 0.7,
+    textTransform: "uppercase",
+  },
+  confirmationCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 7,
+  },
+  confirmationText: {
+    flex: 1,
+    fontSize: 11,
+    fontWeight: "700",
+    lineHeight: 14,
+  },
+  signalRow: {
+    flexDirection: "row",
+    gap: spacing.xs,
+  },
+  signalButton: {
+    flex: 1,
+    minHeight: 124,
+    borderRadius: radius.lg,
+    padding: spacing.md,
+    justifyContent: "center",
+    gap: 2,
+    ...chrome.ambientShadow,
+  },
+  signalButtonDanger: {
+    backgroundColor: statusColors.DANGER,
+  },
+  signalButtonSafe: {
+    backgroundColor: statusColors.SAFE,
+  },
+  signalButtonEyebrow: {
+    color: "rgba(255,255,255,0.78)",
+    fontSize: 9,
+    fontWeight: "800",
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+  },
+  signalButtonTitle: {
+    color: "#fff",
+    fontSize: 17,
+    lineHeight: 20,
+    fontWeight: "800",
+    letterSpacing: -0.2,
+  },
+  signalButtonBody: {
+    color: "rgba(255,255,255,0.86)",
+    fontSize: 11,
+    lineHeight: 14,
+  },
+  triageShell: {
+    borderRadius: radius.md,
+    borderWidth: chrome.cardBorderWidth,
+    padding: spacing.sm,
+    ...chrome.ambientShadow,
+  },
+  triageHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     gap: spacing.md,
   },
-  meshButton: {
+  triageHeaderText: {
     flex: 1,
-    borderRadius: radius.lg,
+    gap: 2,
+  },
+  triageTitle: {
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  triageSub: {
+    fontSize: 11,
+    lineHeight: 14,
+  },
+  triageContent: {
+    marginTop: spacing.sm,
+    gap: spacing.sm,
+  },
+  triageRows: {
+    gap: spacing.xs,
+  },
+  toggleRowCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderRadius: radius.md,
     borderWidth: chrome.cardBorderWidth,
-    padding: spacing.lg,
-    alignItems: 'center',
+    borderColor: "rgba(255,255,255,0.06)",
+    backgroundColor: "rgba(255,255,255,0.03)",
+    padding: spacing.sm,
+  },
+  toggleRowText: {
+    flex: 1,
+    paddingRight: spacing.sm,
+    gap: 2,
+  },
+  rowTitle: {
+    color: "#e2e8f0",
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  rowDescription: {
+    color: "#94a3b8",
+    fontSize: 11,
+    lineHeight: 14,
+  },
+  toggleRowState: {
+    minWidth: 48,
+    alignItems: "flex-end",
+    gap: 2,
+  },
+  toggleValue: {
+    color: "#94a3b8",
+    fontSize: 11,
+    fontWeight: "700",
+  },
+  peopleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderRadius: radius.md,
+    borderWidth: chrome.cardBorderWidth,
+    padding: spacing.sm,
+  },
+  peopleTextBlock: {
+    flex: 1,
+    paddingRight: spacing.sm,
+    gap: 2,
+  },
+  peopleCounter: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+  },
+  peopleCounterButton: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: chrome.cardBorderWidth,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  peopleButton: {
+    fontSize: 16,
+    fontWeight: "500",
+  },
+  peopleValue: {
+    minWidth: 20,
+    textAlign: "center",
+    fontSize: 11,
+    fontWeight: "800",
+  },
+  severityRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.xs,
+  },
+  severityPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+  },
+  severityDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  severityText: {
+    fontSize: 11,
+    fontWeight: "700",
+  },
+  notesInput: {
+    minHeight: 92,
+    borderRadius: radius.md,
+    borderWidth: chrome.cardBorderWidth,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.sm,
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  notesHint: {
+    fontSize: 9,
+    textAlign: "right",
+    marginTop: -4,
+  },
+  demoCard: {
+    borderRadius: radius.md,
+    borderWidth: chrome.cardBorderWidth,
+    padding: spacing.sm,
+    gap: spacing.sm,
+    opacity: 0.82,
+  },
+  demoHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.md,
+  },
+  demoTitle: {
+    fontSize: 12,
+    lineHeight: 14,
+    fontWeight: "700",
+    marginBottom: 2,
+  },
+  demoBody: {
+    fontSize: 11,
+    lineHeight: 14,
+    maxWidth: 220,
+  },
+  demoButtons: {
+    flexDirection: "row",
+    gap: spacing.xs,
+  },
+  demoButton: {
+    flex: 1,
+    borderRadius: radius.sm,
+    borderWidth: chrome.cardBorderWidth,
+    padding: spacing.sm,
     gap: 4,
   },
-  meshButtonText: {
-    ...typography.sectionTitle,
-  },
-  meshButtonSub: {
+  demoButtonTitle: {
     fontSize: 12,
+    fontWeight: "700",
+  },
+  demoButtonBody: {
+    fontSize: 10,
+    lineHeight: 13,
+  },
+  flushButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    borderRadius: radius.md,
+    borderWidth: chrome.cardBorderWidth,
+    paddingVertical: 10,
+  },
+  flushButtonText: {
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 0.5,
+    textTransform: "uppercase",
+  },
+  dimmed: {
+    opacity: 0.45,
   },
 });

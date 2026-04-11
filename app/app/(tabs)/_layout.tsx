@@ -37,15 +37,6 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Events',
-          tabBarIcon: ({ color }) => (
-            <IconSymbol size={28} name="list.bullet" color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
         name="contacts"
         options={{
           title: 'Contacts',
@@ -54,9 +45,16 @@ export default function TabLayout() {
           ),
         }}
       />
+      <Tabs.Screen
+        name="index"
+        options={{
+          title: 'SOS',
+          tabBarIcon: ({ color }) => (
+            <IconSymbol size={24} name="exclamationmark.triangle.fill" color={color} />
+          ),
+        }}
+      />
       <Tabs.Screen name="app" options={{ href: null }} />
-      <Tabs.Screen name="profile" options={{ href: null }} />
-      <Tabs.Screen name="triage" options={{ href: null }} />
     </Tabs>
   );
 }

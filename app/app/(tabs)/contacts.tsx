@@ -1,0 +1,623 @@
+import React, { useCallback, useEffect, useState } from "react";
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  FlatList,
+  StyleSheet,
+  Alert,
+  ActivityIndicator,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { Ionicons } from "@expo/vector-icons";
+import { getLocalProfile, searchProfiles, type Profile } from "@/lib/profile-store";
+import {
+  getContacts,
+  addContact,
+  removeContact,
+  type ContactWithLatest,
+} from "@/lib/contacts-store";
+import { timeSince } from "@/lib/hazardPresentation";
+import { useTheme, statusColors } from "@/lib/tokens";
+import { chrome, radius, spacing } from "@/lib/design-system";
+
+function getStatusColor(status: string | null | undefined): string {
+  if (status === "DANGER") return statusColors.DANGER;
+  if (status === "SAFE") return statusColors.SAFE;
+  return statusColors.UNKNOWN;
+}
+
+function initials(name: string | null | undefined): string {
+  if (!name) return "?";
+  return name
+    .split(" ")
+    .map((word) => word[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+}
+
+function formatLocation(
+  lat: number | null | undefined,
+  lng: number | null | undefined,
+): string {
+  if (lat == null || lng == null) return "No GPS";
+  return `${lat.toFixed(3)}, ${lng.toFixed(3)}`;
+}
+
+function ContactCard({
+  contact,
+  onRemove,
+}: {
+  contact: ContactWithLatest;
+  onRemove: (contactProfileId: string) => void;
+}) {
+  const theme = useTheme();
+  const packet = contact.latest_packet;
+  const statusColor = getStatusColor(packet?.status);
+  const displayName =
+    contact.nickname ??
+    contact.profile.display_name ??
+    contact.profile.full_name ??
+    contact.contact_id.slice(0, 8);
+
+  return (
+    <View style={[styles.contactCard, { backgroundColor: theme.surface, borderColor: theme.borderSubtle }]}>
+      <View style={styles.contactCardTop}>
+        <View style={styles.contactIdentity}>
+          <View
+            style={[
+              styles.avatar,
+              {
+                backgroundColor: theme.surfaceHigh,
+                borderColor: theme.borderSubtle,
+              },
+            ]}
+          >
+            <Text style={[styles.avatarText, { color: theme.textMuted }]}>
+              {initials(contact.profile.display_name ?? contact.profile.full_name)}
+            </Text>
+          </View>
+          <View style={styles.identityText}>
+            <Text style={[styles.contactName, { color: theme.textPrimary }]}>
+              {displayName}
+            </Text>
+            <Text style={[styles.contactSub, { color: theme.textMuted }]}>
+              {contact.profile.display_name &&
+              contact.nickname &&
+              contact.profile.display_name !== contact.nickname
+                ? contact.profile.display_name
+                : contact.profile.full_name ?? "Emergency contact"}
+            </Text>
+          </View>
+        </View>
+
+        <TouchableOpacity
+          onPress={() => onRemove(contact.contact_id)}
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        >
+          <Ionicons name="close" size={16} color={theme.textDisabled} />
+        </TouchableOpacity>
+      </View>
+
+      <View
+        style={[
+          styles.statusPill,
+          { backgroundColor: `${statusColor}18`, borderColor: `${statusColor}44` },
+        ]}
+      >
+        <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
+        <Text style={[styles.statusText, { color: statusColor }]}>
+          {packet?.status ?? "UNKNOWN"}
+        </Text>
+        <Text style={[styles.statusTime, { color: theme.textMuted }]}>
+          {timeSince(packet?.created_at ?? null)}
+        </Text>
+      </View>
+
+      {packet?.note ? (
+        <Text style={[styles.contactNote, { color: theme.textSecondary }]}>
+          {packet.note}
+        </Text>
+      ) : null}
+
+      <View style={styles.detailGrid}>
+        <View
+          style={[
+            styles.detailCard,
+            { backgroundColor: theme.surfaceHigh, borderColor: theme.borderSubtle },
+          ]}
+        >
+          <Text style={[styles.detailLabel, { color: theme.textDisabled }]}>
+            Location
+          </Text>
+          <Text style={[styles.detailValue, { color: theme.textSecondary }]}>
+            {formatLocation(packet?.lat, packet?.lng)}
+          </Text>
+        </View>
+        <View
+          style={[
+            styles.detailCard,
+            { backgroundColor: theme.surfaceHigh, borderColor: theme.borderSubtle },
+          ]}
+        >
+          <Text style={[styles.detailLabel, { color: theme.textDisabled }]}>
+            Phone
+          </Text>
+          <Text style={[styles.detailValue, { color: theme.textSecondary }]}>
+            {contact.profile.phone ?? "Not provided"}
+          </Text>
+        </View>
+      </View>
+
+      <View style={styles.metaStack}>
+        {contact.profile.blood_type ? (
+          <Text style={[styles.metaLine, { color: theme.textFaint }]}>
+            Blood type: {contact.profile.blood_type}
+          </Text>
+        ) : null}
+        {contact.profile.medical_notes ? (
+          <Text style={[styles.metaLine, { color: theme.textFaint }]}>
+            Medical: {contact.profile.medical_notes}
+          </Text>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+export default function ContactsTabScreen() {
+  const theme = useTheme();
+  const [myProfileId, setMyProfileId] = useState<string | null>(null);
+  const [contacts, setContacts] = useState<ContactWithLatest[]>([]);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<Profile[]>([]);
+  const [loadingContacts, setLoadingContacts] = useState(true);
+  const [searching, setSearching] = useState(false);
+
+  useEffect(() => {
+    getLocalProfile().then((profile) => {
+      if (profile) {
+        setMyProfileId(profile.id);
+        getContacts(profile.id).then((data) => {
+          setContacts(data);
+          setLoadingContacts(false);
+        });
+      } else {
+        setLoadingContacts(false);
+      }
+    });
+  }, []);
+
+  const loadContacts = useCallback(async (profileId: string) => {
+    const nextContacts = await getContacts(profileId);
+    setContacts(nextContacts);
+  }, []);
+
+  async function handleSearch() {
+    if (!searchQuery.trim()) return;
+    setSearching(true);
+    try {
+      const results = await searchProfiles(searchQuery.trim());
+      setSearchResults(results.filter((result) => result.id !== myProfileId));
+    } catch {
+      Alert.alert("Error", "Search failed. Check connection.");
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  async function handleAdd(contactProfileId: string) {
+    if (!myProfileId) return;
+    try {
+      await addContact(myProfileId, contactProfileId);
+      await loadContacts(myProfileId);
+      setSearchResults((prev) =>
+        prev.filter((result) => result.id !== contactProfileId),
+      );
+    } catch {
+      Alert.alert("Error", "Could not add contact.");
+    }
+  }
+
+  function handleRemove(contactProfileId: string) {
+    if (!myProfileId) return;
+    Alert.alert("Remove Contact", "Remove this person from your contacts?", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Remove",
+        style: "destructive",
+        onPress: async () => {
+          await removeContact(myProfileId, contactProfileId);
+          await loadContacts(myProfileId);
+        },
+      },
+    ]);
+  }
+
+  return (
+    <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]}>
+      <FlatList
+        data={contacts}
+        keyExtractor={(item) => item.contact_id}
+        contentContainerStyle={styles.listContent}
+        ListHeaderComponent={
+          <View style={styles.headerWrap}>
+            <Text style={[styles.title, { color: theme.textPrimary }]}>
+              Contacts
+            </Text>
+            <Text style={[styles.subtitle, { color: theme.textMuted }]}>
+              Monitor your network's status and access emergency details at a glance.
+            </Text>
+
+            <View
+              style={[
+                styles.searchShell,
+                {
+                  backgroundColor: theme.surface,
+                  borderColor: theme.borderSubtle,
+                },
+              ]}
+            >
+              <View style={styles.searchInputRow}>
+                <Ionicons name="search" size={16} color={theme.textDisabled} />
+                <TextInput
+                  style={[styles.searchInput, { color: theme.textSecondary }]}
+                  value={searchQuery}
+                  onChangeText={setSearchQuery}
+                  placeholder="Search by name or phone"
+                  placeholderTextColor={theme.textDisabled}
+                  onSubmitEditing={handleSearch}
+                  returnKeyType="search"
+                />
+              </View>
+
+              <TouchableOpacity
+                style={[styles.searchBtn, { backgroundColor: theme.primary }]}
+                onPress={handleSearch}
+                disabled={searching}
+              >
+                {searching ? (
+                  <ActivityIndicator color="#fff" size="small" />
+                ) : (
+                  <Text style={styles.searchBtnText}>Add Contact</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+
+            {searchResults.length > 0 ? (
+              <View
+                style={[
+                  styles.resultsCard,
+                  {
+                    backgroundColor: theme.surface,
+                    borderColor: theme.borderSubtle,
+                  },
+                ]}
+              >
+                <Text style={[styles.sectionLabel, { color: theme.textFaint }]}>
+                  Search Results
+                </Text>
+                {searchResults.map((result) => (
+                  <View key={result.id} style={styles.resultRow}>
+                    <View
+                      style={[
+                        styles.resultAvatar,
+                        { backgroundColor: theme.surfaceHigh },
+                      ]}
+                    >
+                      <Text
+                        style={[styles.resultAvatarText, { color: theme.textMuted }]}
+                      >
+                        {initials(result.display_name ?? result.full_name)}
+                      </Text>
+                    </View>
+                    <View style={styles.resultInfo}>
+                      <Text
+                        style={[styles.resultName, { color: theme.textPrimary }]}
+                      >
+                        {result.display_name ?? result.full_name ?? result.id.slice(0, 8)}
+                      </Text>
+                      <Text style={[styles.resultSub, { color: theme.textFaint }]}>
+                        {result.phone ?? result.email ?? "No contact info on file"}
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      style={[styles.addBtn, { backgroundColor: theme.safe }]}
+                      onPress={() => handleAdd(result.id)}
+                    >
+                      <Text style={styles.addBtnText}>Add</Text>
+                    </TouchableOpacity>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+
+            <View style={styles.sectionHeading}>
+              <Text style={[styles.sectionLabel, { color: theme.textFaint }]}>
+                Your Circle
+              </Text>
+              {!loadingContacts ? (
+                <Text style={[styles.sectionCount, { color: theme.textDisabled }]}>
+                  {contacts.length}
+                </Text>
+              ) : null}
+            </View>
+          </View>
+        }
+        renderItem={({ item }) => (
+          <ContactCard contact={item} onRemove={handleRemove} />
+        )}
+        ListEmptyComponent={
+          loadingContacts ? (
+            <ActivityIndicator color={theme.primary} style={styles.loader} />
+          ) : (
+            <View
+              style={[
+                styles.emptyCard,
+                {
+                  backgroundColor: theme.surface,
+                  borderColor: theme.borderSubtle,
+                },
+              ]}
+            >
+          <Ionicons name="people-outline" size={28} color={theme.textDisabled} />
+              <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>
+                No contacts yet
+              </Text>
+              <Text style={[styles.emptyText, { color: theme.textMuted }]}>
+                Search for people above to build your emergency contact list.
+              </Text>
+            </View>
+          )
+        }
+      />
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1 },
+  listContent: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    paddingBottom: 96,
+    gap: spacing.sm,
+  },
+  headerWrap: {
+    gap: spacing.sm,
+    marginBottom: spacing.sm,
+  },
+  title: {
+    fontSize: 13,
+    lineHeight: 15,
+    fontWeight: "800",
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+  },
+  subtitle: {
+    fontSize: 12,
+    lineHeight: 16,
+    marginTop: -2,
+  },
+  searchShell: {
+    borderRadius: radius.md,
+    borderWidth: chrome.cardBorderWidth,
+    padding: spacing.xs,
+    gap: spacing.xs,
+    ...chrome.ambientShadow,
+  },
+  searchInputRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: "500",
+  },
+  searchBtn: {
+    borderRadius: radius.md,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 9,
+  },
+  searchBtnText: {
+    color: "#fff",
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 0.5,
+    textTransform: "uppercase",
+  },
+  resultsCard: {
+    borderRadius: radius.md,
+    borderWidth: chrome.cardBorderWidth,
+    padding: spacing.sm,
+    gap: spacing.xs,
+  },
+  sectionHeading: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: spacing.xs,
+  },
+  sectionLabel: {
+    fontSize: 10,
+    lineHeight: 12,
+    fontWeight: "800",
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+  },
+  sectionCount: {
+    fontSize: 10,
+    lineHeight: 12,
+    fontWeight: "800",
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+  },
+  resultRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    paddingVertical: 6,
+  },
+  resultAvatar: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  resultAvatarText: {
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  resultInfo: {
+    flex: 1,
+  },
+  resultName: {
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  resultSub: {
+    fontSize: 10,
+    marginTop: 2,
+  },
+  addBtn: {
+    borderRadius: radius.md,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  addBtnText: {
+    color: "#fff",
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 0.5,
+    textTransform: "uppercase",
+  },
+  loader: {
+    marginTop: spacing.xxl,
+  },
+  emptyCard: {
+    marginTop: spacing.sm,
+    borderRadius: radius.lg,
+    borderWidth: chrome.cardBorderWidth,
+    padding: spacing.lg,
+    alignItems: "center",
+    gap: spacing.xs,
+  },
+  emptyTitle: {
+    fontSize: 13,
+    lineHeight: 15,
+    fontWeight: "700",
+  },
+  emptyText: {
+    fontSize: 11,
+    lineHeight: 15,
+    textAlign: "center",
+  },
+  contactCard: {
+    borderRadius: radius.md,
+    borderWidth: chrome.cardBorderWidth,
+    padding: spacing.md,
+    gap: spacing.sm,
+    ...chrome.ambientShadow,
+  },
+  contactCardTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+  },
+  contactIdentity: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    flex: 1,
+  },
+  avatar: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avatarText: {
+    fontSize: 13,
+    fontWeight: "800",
+  },
+  identityText: {
+    flex: 1,
+    gap: 2,
+  },
+  contactName: {
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  contactSub: {
+    fontSize: 11,
+    fontWeight: "500",
+  },
+  statusPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+  },
+  statusDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+  },
+  statusText: {
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.5,
+  },
+  statusTime: {
+    fontSize: 10,
+    fontWeight: "600",
+  },
+  contactNote: {
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  detailGrid: {
+    flexDirection: "row",
+    gap: spacing.sm,
+  },
+  detailCard: {
+    flex: 1,
+    borderRadius: radius.sm,
+    borderWidth: chrome.cardBorderWidth,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 7,
+    gap: 2,
+  },
+  detailLabel: {
+    fontSize: 9,
+    fontWeight: "800",
+    textTransform: "uppercase",
+    letterSpacing: 0.6,
+  },
+  detailValue: {
+    fontSize: 11,
+    fontWeight: "600",
+  },
+  metaStack: {
+    gap: 3,
+  },
+  metaLine: {
+    fontSize: 10,
+    lineHeight: 14,
+  },
+});

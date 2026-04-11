@@ -37,6 +37,10 @@ export default function RootLayout() {
       <Stack>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
+        <Stack.Screen
+          name="profile"
+          options={{ presentation: 'modal', headerShown: false }}
+        />
         <Stack.Screen name="mesh/send" options={{ headerShown: false }} />
         <Stack.Screen name="mesh/receive" options={{ headerShown: false }} />
       </Stack>

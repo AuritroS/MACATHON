@@ -11,9 +11,10 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { getLocalProfile, saveProfile } from '@/lib/profile-store';
 import { useTheme } from '@/lib/tokens';
-import { chrome, radius, spacing, typography } from '@/lib/design-system';
+import { chrome, radius, spacing } from '@/lib/design-system';
 
 const BLOOD_TYPES = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'unknown'] as const;
 type BloodType = typeof BLOOD_TYPES[number];
@@ -74,10 +75,23 @@ export default function ProfileScreen() {
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]}>
       <ScrollView contentContainerStyle={styles.container} bounces={false} keyboardShouldPersistTaps="handled">
-        <Text style={[styles.title, { color: theme.textPrimary }]}>My Profile</Text>
-        <Text style={[styles.subtitle, { color: theme.textMuted }]}>
-          This info helps emergency responders assist you faster.
-        </Text>
+        <View style={styles.headerRow}>
+          <View style={styles.headerText}>
+            <Text style={[styles.title, { color: theme.textPrimary }]}>Profile</Text>
+            <Text style={[styles.subtitle, { color: theme.textMuted }]}>
+              Emergency identity and response details.
+            </Text>
+          </View>
+          <TouchableOpacity
+            style={[
+              styles.closeBtn,
+              { backgroundColor: theme.surface, borderColor: theme.borderSubtle },
+            ]}
+            onPress={() => router.back()}
+          >
+            <Ionicons name="close" size={16} color={theme.textSecondary} />
+          </TouchableOpacity>
+        </View>
 
         <Field label="Display Name *" theme={theme}>
           <TextInput
@@ -150,11 +164,11 @@ export default function ProfileScreen() {
                 onPress={() => setBloodType(prev => (prev === bt ? '' : bt))}
               >
                 <Text style={[
-                  styles.btBtnText, 
+                  styles.btBtnText,
                   { color: theme.textMuted },
                   bloodType === bt && { color: '#fff' }
                 ]}>
-                  {bt}
+                  {bt === 'unknown' ? 'Unknown' : bt}
                 </Text>
               </TouchableOpacity>
             ))}
@@ -213,44 +227,81 @@ function Field({ label, theme, children }: { label: string; theme: any; children
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   container: {
-    padding: spacing.xl,
-    paddingTop: spacing.xxl,
-    paddingBottom: 40,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg,
+    paddingBottom: 28,
   },
-  title: { ...typography.screenTitle, marginBottom: 6 },
-  subtitle: { fontSize: 13, marginBottom: 28, lineHeight: 20 },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  headerText: { flex: 1, gap: 2 },
+  title: {
+    fontSize: 13,
+    lineHeight: 15,
+    fontWeight: '800',
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+  },
+  subtitle: { fontSize: 12, lineHeight: 16 },
+  closeBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: radius.md,
+    borderWidth: chrome.cardBorderWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   field: { marginBottom: spacing.lg },
-  fieldLabel: { ...typography.label, marginBottom: spacing.sm },
+  fieldLabel: {
+    fontSize: 10,
+    lineHeight: 12,
+    fontWeight: '800',
+    letterSpacing: 0.7,
+    textTransform: 'uppercase',
+    marginBottom: 6,
+  },
   input: {
     ...chrome.ambientShadow,
     borderRadius: radius.md,
     borderWidth: chrome.cardBorderWidth,
-    padding: 14,
-    fontSize: 15,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 10,
+    fontSize: 13,
+    lineHeight: 18,
   },
-  inputMultiline: { minHeight: 80, textAlignVertical: 'top' },
+  inputMultiline: { minHeight: 72, textAlignVertical: 'top' },
   bloodTypeGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: spacing.sm,
+    gap: spacing.xs,
   },
   btBtn: {
     borderRadius: radius.md,
     borderWidth: chrome.cardBorderWidth,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
   },
-  btBtnText: { fontSize: 13, fontWeight: '600' },
+  btBtnText: { fontSize: 11, fontWeight: '700' },
   saveBtn: {
     borderRadius: radius.lg,
-    height: 56,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 12,
-    marginTop: 8,
+    marginBottom: 8,
+    marginTop: 4,
   },
-  saveBtnText: { color: '#fff', ...typography.buttonLabel },
+  saveBtnText: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+  },
   skipBtn: { alignItems: 'center', paddingVertical: 12 },
-  skipBtnText: { fontSize: 13 },
+  skipBtnText: { fontSize: 12 },
   dimmed: { opacity: 0.4 },
 });
