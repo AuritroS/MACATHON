@@ -1044,7 +1044,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   triageSub: {
-    fontSize: 11,
+    fontSize: 10,
     lineHeight: 14,
   },
   triageContent: {
@@ -1076,7 +1076,7 @@ const styles = StyleSheet.create({
   },
   rowDescription: {
     color: "#94a3b8",
-    fontSize: 11,
+    fontSize: 10,
     lineHeight: 14,
   },
   toggleRowState: {
@@ -1154,7 +1154,7 @@ const styles = StyleSheet.create({
     borderWidth: chrome.cardBorderWidth,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.sm,
-    fontSize: 13,
+    fontSize: 11,
     lineHeight: 18,
   },
   notesHint: {
@@ -1167,7 +1167,7 @@ const styles = StyleSheet.create({
     borderWidth: chrome.cardBorderWidth,
     padding: spacing.sm,
     gap: spacing.sm,
-    opacity: 0.82,
+    opacity: 0.3,
   },
   demoHeader: {
     flexDirection: "row",

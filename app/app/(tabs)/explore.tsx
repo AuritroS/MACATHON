@@ -1631,7 +1631,7 @@ const styles = StyleSheet.create({
   trayBtn: {
     position: "absolute",
     right: 14,
-    bottom: 152,
+    bottom: 108,
     width: 36,
     height: 36,
     borderRadius: radius.md,
@@ -1653,7 +1653,7 @@ const styles = StyleSheet.create({
   trayPanel: {
     position: "absolute",
     right: 14,
-    bottom: 204,
+    bottom: 156,
     width: 164,
     backgroundColor: "rgba(17,19,24,0.96)",
     borderRadius: radius.lg,
@@ -1666,7 +1666,7 @@ const styles = StyleSheet.create({
   trayPanelTitle: {
     color: darkTheme.textFaint,
     ...typography.label,
-    fontSize: 7,
+    fontSize: 10,
     paddingHorizontal: 8,
     paddingVertical: 4,
   },
@@ -1681,7 +1681,7 @@ const styles = StyleSheet.create({
   trayRowLabel: {
     flex: 1,
     color: darkTheme.textSecondary,
-    fontSize: 8,
+    fontSize: 10,
     fontWeight: "500",
   },
   trayRowLabelOff: { color: darkTheme.textDisabled },
@@ -1708,7 +1708,7 @@ const styles = StyleSheet.create({
   locateBtn: {
     position: "absolute",
     right: 14,
-    bottom: 100,
+    bottom: 64,
     width: 36,
     height: 36,
     borderRadius: radius.md,
@@ -1757,7 +1757,7 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   friendTooltip: {
-    width: 184,
+    width: 220,
     borderRadius: 14,
     padding: 10,
     backgroundColor: "rgba(15,23,42,0.96)",
@@ -1830,7 +1830,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   friendTooltipStatusText: {
-    fontSize: 9,
+    fontSize: 8,
     fontWeight: "800",
     letterSpacing: 0.5,
   },
