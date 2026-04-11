@@ -869,8 +869,8 @@ const styles = StyleSheet.create({
     paddingRight: spacing.md,
   },
   profileBtn: {
-    width: 32,
-    height: 32,
+    width: 35,
+    height: 35,
     borderRadius: radius.md,
     borderWidth: chrome.cardBorderWidth,
     alignItems: "center",

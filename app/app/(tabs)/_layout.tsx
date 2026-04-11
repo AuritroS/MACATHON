@@ -28,6 +28,15 @@ export default function TabLayout() {
         tabBarLabelStyle: typography.tabLabel,
       }}>
       <Tabs.Screen
+        name="alerts"
+        options={{
+          title: 'Alerts',
+          tabBarIcon: ({ color }) => (
+            <IconSymbol size={24} name="bell.badge.fill" color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="explore"
         options={{
           title: 'Map',
