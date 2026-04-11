@@ -4,14 +4,20 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  FlatList,
+  SectionList,
   StyleSheet,
   Alert,
   ActivityIndicator,
+  Linking,
+  Platform,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { getLocalProfile, searchProfiles, type Profile } from "@/lib/profile-store";
+import {
+  getLocalProfile,
+  searchProfiles,
+  type Profile,
+} from "@/lib/profile-store";
 import {
   getContacts,
   addContact,
@@ -63,7 +69,12 @@ function ContactCard({
     contact.contact_id.slice(0, 8);
 
   return (
-    <View style={[styles.contactCard, { backgroundColor: theme.surface, borderColor: theme.borderSubtle }]}>
+    <View
+      style={[
+        styles.contactCard,
+        { backgroundColor: theme.surface, borderColor: theme.borderSubtle },
+      ]}
+    >
       <View style={styles.contactCardTop}>
         <View style={styles.contactIdentity}>
           <View
@@ -76,7 +87,9 @@ function ContactCard({
             ]}
           >
             <Text style={[styles.avatarText, { color: theme.textMuted }]}>
-              {initials(contact.profile.display_name ?? contact.profile.full_name)}
+              {initials(
+                contact.profile.display_name ?? contact.profile.full_name,
+              )}
             </Text>
           </View>
           <View style={styles.identityText}>
@@ -88,7 +101,7 @@ function ContactCard({
               contact.nickname &&
               contact.profile.display_name !== contact.nickname
                 ? contact.profile.display_name
-                : contact.profile.full_name ?? "Emergency contact"}
+                : (contact.profile.full_name ?? "Emergency contact")}
             </Text>
           </View>
         </View>
@@ -104,7 +117,10 @@ function ContactCard({
       <View
         style={[
           styles.statusPill,
-          { backgroundColor: `${statusColor}18`, borderColor: `${statusColor}44` },
+          {
+            backgroundColor: `${statusColor}18`,
+            borderColor: `${statusColor}44`,
+          },
         ]}
       >
         <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
@@ -123,32 +139,82 @@ function ContactCard({
       ) : null}
 
       <View style={styles.detailGrid}>
-        <View
+        <TouchableOpacity
           style={[
             styles.detailCard,
-            { backgroundColor: theme.surfaceHigh, borderColor: theme.borderSubtle },
+            {
+              backgroundColor: theme.surfaceHigh,
+              borderColor: theme.borderSubtle,
+            },
           ]}
+          disabled={packet?.lat == null || packet?.lng == null}
+          activeOpacity={0.7}
+          onPress={() => {
+            if (packet?.lat == null || packet?.lng == null) return;
+            const url = Platform.select({
+              ios: `maps://app?ll=${packet.lat},${packet.lng}`,
+              android: `geo:${packet.lat},${packet.lng}?q=${packet.lat},${packet.lng}`,
+              default: `https://maps.google.com/?q=${packet.lat},${packet.lng}`,
+            });
+            void Linking.openURL(url);
+          }}
         >
-          <Text style={[styles.detailLabel, { color: theme.textDisabled }]}>
-            Location
-          </Text>
-          <Text style={[styles.detailValue, { color: theme.textSecondary }]}>
+          <View style={styles.detailLabelRow}>
+            <Ionicons name="map-outline" size={10} color={theme.textDisabled} />
+            <Text style={[styles.detailLabel, { color: theme.textDisabled }]}>
+              Location
+            </Text>
+          </View>
+          <Text
+            style={[
+              styles.detailValue,
+              {
+                color:
+                  packet?.lat != null ? theme.primary : theme.textSecondary,
+              },
+            ]}
+          >
             {formatLocation(packet?.lat, packet?.lng)}
           </Text>
-        </View>
-        <View
+        </TouchableOpacity>
+        <TouchableOpacity
           style={[
             styles.detailCard,
-            { backgroundColor: theme.surfaceHigh, borderColor: theme.borderSubtle },
+            {
+              backgroundColor: theme.surfaceHigh,
+              borderColor: theme.borderSubtle,
+            },
           ]}
+          disabled={!contact.profile.phone}
+          activeOpacity={0.7}
+          onPress={() => {
+            if (!contact.profile.phone) return;
+            void Linking.openURL(`tel:${contact.profile.phone}`);
+          }}
         >
-          <Text style={[styles.detailLabel, { color: theme.textDisabled }]}>
-            Phone
-          </Text>
-          <Text style={[styles.detailValue, { color: theme.textSecondary }]}>
+          <View style={styles.detailLabelRow}>
+            <Ionicons
+              name="call-outline"
+              size={10}
+              color={theme.textDisabled}
+            />
+            <Text style={[styles.detailLabel, { color: theme.textDisabled }]}>
+              Phone
+            </Text>
+          </View>
+          <Text
+            style={[
+              styles.detailValue,
+              {
+                color: contact.profile.phone
+                  ? theme.primary
+                  : theme.textSecondary,
+              },
+            ]}
+          >
             {contact.profile.phone ?? "Not provided"}
           </Text>
-        </View>
+        </TouchableOpacity>
       </View>
 
       <View style={styles.metaStack}>
@@ -165,6 +231,45 @@ function ContactCard({
       </View>
     </View>
   );
+}
+
+type ContactSection = {
+  title: string;
+  accent: string;
+  data: ContactWithLatest[];
+};
+
+function groupContacts(contacts: ContactWithLatest[]): ContactSection[] {
+  const buckets: Record<"DANGER" | "UNKNOWN" | "SAFE", ContactWithLatest[]> = {
+    DANGER: [],
+    UNKNOWN: [],
+    SAFE: [],
+  };
+  for (const c of contacts) {
+    const status = (c.latest_packet?.status ??
+      "UNKNOWN") as keyof typeof buckets;
+    (buckets[status] ?? buckets.UNKNOWN).push(c);
+  }
+  const sections: ContactSection[] = [];
+  if (buckets.DANGER.length > 0)
+    sections.push({
+      title: "Danger",
+      accent: statusColors.DANGER,
+      data: buckets.DANGER,
+    });
+  if (buckets.UNKNOWN.length > 0)
+    sections.push({
+      title: "Unknown",
+      accent: statusColors.UNKNOWN,
+      data: buckets.UNKNOWN,
+    });
+  if (buckets.SAFE.length > 0)
+    sections.push({
+      title: "Safe",
+      accent: statusColors.SAFE,
+      data: buckets.SAFE,
+    });
+  return sections;
 }
 
 export default function ContactsTabScreen() {
@@ -200,7 +305,12 @@ export default function ContactsTabScreen() {
     setSearching(true);
     try {
       const results = await searchProfiles(searchQuery.trim());
-      setSearchResults(results.filter((result) => result.id !== myProfileId));
+      const addedIds = new Set(contacts.map((c) => c.contact_id));
+      setSearchResults(
+        results.filter(
+          (result) => result.id !== myProfileId && !addedIds.has(result.id),
+        ),
+      );
     } catch {
       Alert.alert("Error", "Search failed. Check connection.");
     } finally {
@@ -238,17 +348,29 @@ export default function ContactsTabScreen() {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]}>
-      <FlatList
-        data={contacts}
+      <SectionList
+        sections={groupContacts(contacts)}
         keyExtractor={(item) => item.contact_id}
         contentContainerStyle={styles.listContent}
+        stickySectionHeadersEnabled={false}
+        renderSectionHeader={({ section }) => (
+          <View style={styles.sectionHeading}>
+            <Text style={[styles.sectionLabel, { color: theme.textFaint }]}>
+              {section.title}
+            </Text>
+            <Text style={[styles.sectionCount, { color: theme.textDisabled }]}>
+              {section.data.length}
+            </Text>
+          </View>
+        )}
         ListHeaderComponent={
           <View style={styles.headerWrap}>
             <Text style={[styles.title, { color: theme.textPrimary }]}>
               Contacts
             </Text>
             <Text style={[styles.subtitle, { color: theme.textMuted }]}>
-              Monitor your network's status and access emergency details at a glance.
+              Monitor your network's status and access emergency details at a
+              glance.
             </Text>
 
             <View
@@ -265,7 +387,10 @@ export default function ContactsTabScreen() {
                 <TextInput
                   style={[styles.searchInput, { color: theme.textSecondary }]}
                   value={searchQuery}
-                  onChangeText={setSearchQuery}
+                  onChangeText={(text) => {
+                    setSearchQuery(text);
+                    if (!text.trim()) setSearchResults([]);
+                  }}
                   placeholder="Search by name or phone"
                   placeholderTextColor={theme.textDisabled}
                   onSubmitEditing={handleSearch}
@@ -281,7 +406,7 @@ export default function ContactsTabScreen() {
                 {searching ? (
                   <ActivityIndicator color="#fff" size="small" />
                 ) : (
-                  <Text style={styles.searchBtnText}>Add Contact</Text>
+                  <Text style={styles.searchBtnText}>Search</Text>
                 )}
               </TouchableOpacity>
             </View>
@@ -308,19 +433,31 @@ export default function ContactsTabScreen() {
                       ]}
                     >
                       <Text
-                        style={[styles.resultAvatarText, { color: theme.textMuted }]}
+                        style={[
+                          styles.resultAvatarText,
+                          { color: theme.textMuted },
+                        ]}
                       >
                         {initials(result.display_name ?? result.full_name)}
                       </Text>
                     </View>
                     <View style={styles.resultInfo}>
                       <Text
-                        style={[styles.resultName, { color: theme.textPrimary }]}
+                        style={[
+                          styles.resultName,
+                          { color: theme.textPrimary },
+                        ]}
                       >
-                        {result.display_name ?? result.full_name ?? result.id.slice(0, 8)}
+                        {result.display_name ??
+                          result.full_name ??
+                          result.id.slice(0, 8)}
                       </Text>
-                      <Text style={[styles.resultSub, { color: theme.textFaint }]}>
-                        {result.phone ?? result.email ?? "No contact info on file"}
+                      <Text
+                        style={[styles.resultSub, { color: theme.textFaint }]}
+                      >
+                        {result.phone ??
+                          result.email ??
+                          "No contact info on file"}
                       </Text>
                     </View>
                     <TouchableOpacity
@@ -333,17 +470,6 @@ export default function ContactsTabScreen() {
                 ))}
               </View>
             ) : null}
-
-            <View style={styles.sectionHeading}>
-              <Text style={[styles.sectionLabel, { color: theme.textFaint }]}>
-                Your Circle
-              </Text>
-              {!loadingContacts ? (
-                <Text style={[styles.sectionCount, { color: theme.textDisabled }]}>
-                  {contacts.length}
-                </Text>
-              ) : null}
-            </View>
           </View>
         }
         renderItem={({ item }) => (
@@ -362,7 +488,11 @@ export default function ContactsTabScreen() {
                 },
               ]}
             >
-          <Ionicons name="people-outline" size={28} color={theme.textDisabled} />
+              <Ionicons
+                name="people-outline"
+                size={28}
+                color={theme.textDisabled}
+              />
               <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>
                 No contacts yet
               </Text>
@@ -390,7 +520,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   title: {
-    fontSize: 13,
+    fontSize: 15,
     lineHeight: 15,
     fontWeight: "800",
     letterSpacing: 0.8,
@@ -442,10 +572,17 @@ const styles = StyleSheet.create({
   sectionHeading: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    marginTop: spacing.xs,
+    gap: spacing.xs,
+    marginTop: spacing.md,
+    marginBottom: spacing.xs,
+  },
+  sectionDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   sectionLabel: {
+    flex: 1,
     fontSize: 10,
     lineHeight: 12,
     fontWeight: "800",
@@ -567,16 +704,22 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     alignSelf: "flex-start",
-    gap: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
+    gap: 4,
+    paddingHorizontal: 5,
+    paddingVertical: 3,
     borderRadius: radius.pill,
     borderWidth: 1,
   },
   statusDot: {
-    width: 7,
-    height: 7,
+    width: 4,
+    height: 4,
     borderRadius: 4,
+  },
+  detailLabelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    marginBottom: 2,
   },
   statusText: {
     fontSize: 10,
@@ -600,7 +743,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     borderWidth: chrome.cardBorderWidth,
     paddingHorizontal: spacing.sm,
-    paddingVertical: 7,
+    paddingVertical: 5,
     gap: 2,
   },
   detailLabel: {
@@ -617,7 +760,7 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   metaLine: {
-    fontSize: 10,
-    lineHeight: 14,
+    fontSize: 9,
+    lineHeight: 12,
   },
 });

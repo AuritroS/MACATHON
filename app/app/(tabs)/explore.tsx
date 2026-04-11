@@ -278,11 +278,7 @@ function formatFriendLocation(packet: EmergencyPacket): string {
   return `${packet.lat.toFixed(3)}, ${packet.lng.toFixed(3)}`;
 }
 
-function FriendTooltip({
-  packet,
-}: {
-  packet: EmergencyPacket;
-}) {
+function FriendTooltip({ packet }: { packet: EmergencyPacket }) {
   const accent = statusColor(packet.status);
 
   return (
@@ -299,7 +295,6 @@ function FriendTooltip({
               <Ionicons name="person" size={16} color={accent} />
             </View>
             <View style={styles.friendTooltipTitleBlock}>
-
               <Text style={styles.friendTooltipName} numberOfLines={1}>
                 {packet.display_name ?? packet.user_id.slice(0, 8)}
               </Text>
@@ -312,7 +307,10 @@ function FriendTooltip({
             ]}
           >
             <View
-              style={[styles.friendTooltipStatusDot, { backgroundColor: accent }]}
+              style={[
+                styles.friendTooltipStatusDot,
+                { backgroundColor: accent },
+              ]}
             />
             <Text style={[styles.friendTooltipStatusText, { color: accent }]}>
               {packet.status}
@@ -870,7 +868,9 @@ export default function DashboardScreen() {
       const filteredData = filterPacketsForFriends(data, allowedUserIds);
       setPackets(filteredData);
       setSelected((prev) =>
-        prev && filteredData.some((packet) => packet.id === prev.id) ? prev : null,
+        prev && filteredData.some((packet) => packet.id === prev.id)
+          ? prev
+          : null,
       );
       setTimeout(() => fitToPackets(filteredData), 300);
     }
@@ -904,13 +904,9 @@ export default function DashboardScreen() {
               return;
             }
             setPackets((prev) =>
-              prev.map((p) =>
-                p.id === incoming.id ? incoming : p,
-              ),
+              prev.map((p) => (p.id === incoming.id ? incoming : p)),
             );
-            setSelected((prev) =>
-              prev?.id === incoming.id ? incoming : prev,
-            );
+            setSelected((prev) => (prev?.id === incoming.id ? incoming : prev));
           } else if (payload.eventType === "DELETE") {
             const deletedId = (payload.old as { id: string }).id;
             setPackets((prev) => prev.filter((p) => p.id !== deletedId));
@@ -1877,7 +1873,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     paddingHorizontal: spacing.sm,
-    paddingBottom: 76,
+    paddingBottom: 50,
   },
   detailCard: {
     backgroundColor: "rgba(17,19,24,0.96)",
