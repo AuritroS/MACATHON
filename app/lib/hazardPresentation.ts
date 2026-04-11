@@ -105,6 +105,7 @@ export function buildPacketDetailModel(input: {
   user_id: string;
   display_name: string | null;
   status: "SAFE" | "DANGER" | "UNKNOWN";
+  created_at: string;
   connectivity_tier: string | null;
   delivery_attempts: number;
   delivered_at: string | null;
@@ -117,26 +118,23 @@ export function buildPacketDetailModel(input: {
   const identity = input.display_name ?? input.user_id.slice(0, 8);
 
   return {
-    sourceLabel: "Emergency Packet",
-    sourceDetail: "Mesh report",
+    sourceLabel: "Friend Update",
+    sourceDetail: "Live status",
     title: identity,
     titleAccent: accent,
     hazardLabel: input.status,
     hazardAccent: accent,
-    summary: input.note ?? "Live packet received from the emergency reporting mesh.",
+    summary: input.note ?? "Latest status update from your contact.",
     fields: [
       { label: "Status", value: input.status, accent, emphasis: true },
-      { label: "Tier", value: input.connectivity_tier ?? "Unknown", emphasis: true },
-      { label: "Attempts", value: String(input.delivery_attempts) },
-      { label: "Delivered", value: timeSince(input.delivered_at) },
+      { label: "Updated", value: timeSince(input.created_at), emphasis: true },
       {
-        label: "Coordinates",
+        label: "Location",
         value:
           input.lat != null && input.lng != null
             ? `${input.lat.toFixed(4)}, ${input.lng.toFixed(4)}`
             : "No GPS fix",
       },
-      { label: "Relayed By", value: input.relayed_by ? input.relayed_by.slice(0, 8) : "Direct" },
     ],
   };
 }
