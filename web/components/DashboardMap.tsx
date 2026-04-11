@@ -9,6 +9,7 @@ const USGS_URL =
   'https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=now-24hours&minmagnitude=2.5';
 const GDACS_URL = 'https://www.gdacs.org/gdacsapi/api/Events/geteventlist/EVENTS4APP';
 const FIRMS_SOURCE = 'MODIS_NRT';
+const EONET_URL = 'https://eonet.gsfc.nasa.gov/api/v3/events/geojson?status=open&limit=200';
 
 interface EqProperties {
   mag: number;
@@ -70,6 +71,36 @@ interface FirePopupState {
   longitude: number;
   latitude: number;
   properties: FireProperties;
+}
+
+interface EonetCategory {
+  id?: string;
+  title?: string;
+}
+
+interface EonetSource {
+  id?: string;
+  url?: string;
+}
+
+interface EonetProperties {
+  id?: string;
+  title?: string;
+  description?: string | null;
+  link?: string;
+  closed?: string | null;
+  categories?: EonetCategory[];
+  sources?: EonetSource[];
+  geometryDate?: string;
+  hazardKind: HazardKind;
+  categoryLabel?: string;
+  sourceLabel?: string;
+}
+
+interface EonetPopupState {
+  longitude: number;
+  latitude: number;
+  properties: EonetProperties;
 }
 
 type HazardKind =
@@ -176,6 +207,53 @@ function getGdacsSeverityRadius(alertLevel?: string): number {
   if (alertLevel === 'Orange') return 8;
   if (alertLevel === 'Green') return 6;
   return 5;
+}
+
+function getHazardKindFromEonetCategory(categoryId?: string): HazardKind {
+  switch (categoryId) {
+    case 'severeStorms':
+      return 'storm';
+    case 'volcanoes':
+      return 'volcano';
+    case 'seaLakeIce':
+      return 'flood';
+    case 'floods':
+      return 'flood';
+    case 'drought':
+      return 'drought';
+    default:
+      return 'unknown';
+  }
+}
+
+function normalizeEonetFeature(feature: GeoJSON.Feature): GeoJSON.Feature | null {
+  const geometryType = feature.geometry?.type;
+  if (geometryType !== 'Point' && geometryType !== 'Polygon' && geometryType !== 'MultiPolygon') {
+    return null;
+  }
+
+  const props = feature.properties as {
+    categories?: EonetCategory[];
+    sources?: EonetSource[];
+    geometryDate?: string;
+    [key: string]: unknown;
+  } | undefined;
+  const primaryCategory = props?.categories?.[0];
+  const categoryId = primaryCategory?.id;
+
+  if (categoryId === 'wildfires' || categoryId === 'earthquakes') {
+    return null;
+  }
+
+  return {
+    ...feature,
+    properties: {
+      ...feature.properties,
+      hazardKind: getHazardKindFromEonetCategory(categoryId),
+      categoryLabel: primaryCategory?.title ?? 'Natural Event',
+      sourceLabel: props?.sources?.[0]?.id ?? 'NASA EONET',
+    },
+  };
 }
 
 function parseCsvLine(line: string): string[] {
@@ -311,6 +389,16 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
     features: [],
   });
   const [firePopup, setFirePopup] = useState<FirePopupState | null>(null);
+  const [eonetVisible, setEonetVisible] = useState(true);
+  const [eonetPointData, setEonetPointData] = useState<GeoJSON.FeatureCollection>({
+    type: 'FeatureCollection',
+    features: [],
+  });
+  const [eonetAreaData, setEonetAreaData] = useState<GeoJSON.FeatureCollection>({
+    type: 'FeatureCollection',
+    features: [],
+  });
+  const [eonetPopup, setEonetPopup] = useState<EonetPopupState | null>(null);
 
   // ── GDACS global disasters layer ────────────────────────────────────────
   const [gdacsVisible, setGdacsVisible] = useState(true);
@@ -361,6 +449,40 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
 
     fetchQuakes();
     const timerId = setInterval(fetchQuakes, 60_000);
+    return () => clearInterval(timerId);
+  }, []);
+
+  useEffect(() => {
+    async function fetchEonetEvents() {
+      try {
+        const res = await fetch(EONET_URL);
+        if (!res.ok) return;
+
+        const json = await res.json();
+        const rawFeatures = Array.isArray(json.features) ? (json.features as GeoJSON.Feature[]) : [];
+        const features = rawFeatures
+          .map(normalizeEonetFeature)
+          .filter((feature): feature is GeoJSON.Feature => feature != null)
+          .slice(0, 200);
+
+        setEonetPointData({
+          type: 'FeatureCollection',
+          features: features.filter(feature => feature.geometry?.type === 'Point'),
+        });
+        setEonetAreaData({
+          type: 'FeatureCollection',
+          features: features.filter(feature => {
+            const geometryType = feature.geometry?.type;
+            return geometryType === 'Polygon' || geometryType === 'MultiPolygon';
+          }),
+        });
+      } catch {
+        // Non-critical layer — swallow fetch errors silently
+      }
+    }
+
+    fetchEonetEvents();
+    const timerId = setInterval(fetchEonetEvents, 600_000);
     return () => clearInterval(timerId);
   }, []);
 
@@ -473,6 +595,7 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
           ...(eqVisible ? ['earthquakes-circles'] : []),
           ...(gdacsVisible ? ['gdacs-events-circles'] : []),
           ...(fireVisible ? ['wildfire-hotspots'] : []),
+          ...(eonetVisible ? ['eonet-events-points', 'eonet-events-areas'] : []),
         ]}
         onClick={e => {
           const feature = e.features?.[0];
@@ -507,6 +630,7 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
             setEqPopup(null);
             setGdacsGeometryColor(hazardColor);
             setFirePopup(null);
+            setEonetPopup(null);
             setFirePopup(null);
 
             const geometryKey = `${properties.eventtype ?? 'unknown'}:${properties.eventid ?? 'unknown'}:${properties.episodeid ?? 'unknown'}`;
@@ -564,12 +688,35 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
               });
               setEqPopup(null);
               setGdacsPopup(null);
+              setEonetPopup(null);
+              return;
+            }
+
+            if (feature?.layer?.id === 'eonet-events-points' || feature?.layer?.id === 'eonet-events-areas') {
+              if (feature.geometry.type === 'Point') {
+                const coords = (feature.geometry as GeoJSON.Point).coordinates;
+                setEonetPopup({
+                  longitude: coords[0],
+                  latitude: coords[1],
+                  properties: feature.properties as EonetProperties,
+                });
+              } else {
+                setEonetPopup({
+                  longitude: e.lngLat.lng,
+                  latitude: e.lngLat.lat,
+                  properties: feature.properties as EonetProperties,
+                });
+              }
+              setEqPopup(null);
+              setGdacsPopup(null);
+              setFirePopup(null);
               return;
             }
 
             setEqPopup(null);
             setGdacsPopup(null);
             setFirePopup(null);
+            setEonetPopup(null);
           }
         }}
       >
@@ -657,6 +804,57 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
                 ] as unknown as number,
                 'circle-stroke-width': 1,
                 'circle-stroke-color': 'rgba(255,255,255,0.35)',
+              }}
+            />
+          </Source>
+        )}
+
+        {eonetVisible && eonetAreaData.features.length > 0 && (
+          <Source id="eonet-areas" type="geojson" data={eonetAreaData}>
+            <Layer
+              id="eonet-events-areas"
+              type="fill"
+              paint={{
+                'fill-color': [
+                  'match', ['get', 'hazardKind'],
+                  'storm', getHazardColor('storm'),
+                  'flood', getHazardColor('flood'),
+                  'volcano', getHazardColor('volcano'),
+                  'drought', getHazardColor('drought'),
+                  getHazardColor('unknown'),
+                ] as unknown as string,
+                'fill-opacity': 0.16,
+                'fill-outline-color': [
+                  'match', ['get', 'hazardKind'],
+                  'storm', getHazardColor('storm'),
+                  'flood', getHazardColor('flood'),
+                  'volcano', getHazardColor('volcano'),
+                  'drought', getHazardColor('drought'),
+                  getHazardColor('unknown'),
+                ] as unknown as string,
+              }}
+            />
+          </Source>
+        )}
+
+        {eonetVisible && eonetPointData.features.length > 0 && (
+          <Source id="eonet-points" type="geojson" data={eonetPointData}>
+            <Layer
+              id="eonet-events-points"
+              type="circle"
+              paint={{
+                'circle-radius': 6,
+                'circle-color': [
+                  'match', ['get', 'hazardKind'],
+                  'storm', getHazardColor('storm'),
+                  'flood', getHazardColor('flood'),
+                  'volcano', getHazardColor('volcano'),
+                  'drought', getHazardColor('drought'),
+                  getHazardColor('unknown'),
+                ] as unknown as string,
+                'circle-opacity': 0.8,
+                'circle-stroke-width': 1.2,
+                'circle-stroke-color': 'rgba(15,23,42,0.7)',
               }}
             />
           </Source>
@@ -774,6 +972,19 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
             style={{ opacity: 0.94 }}
           >
             <FirePopupContent {...firePopup.properties} />
+          </Popup>
+        )}
+
+        {eonetPopup && (
+          <Popup
+            longitude={eonetPopup.longitude}
+            latitude={eonetPopup.latitude}
+            onClose={() => setEonetPopup(null)}
+            closeOnClick={false}
+            maxWidth="280px"
+            style={{ opacity: 0.94 }}
+          >
+            <EonetPopupContent {...eonetPopup.properties} />
           </Popup>
         )}
 
@@ -932,6 +1143,41 @@ export default function DashboardMap({ packets, selected, onSelect }: Props) {
           }}
         />
         Wildfires
+      </button>
+
+      <button
+        onClick={() => { setEonetVisible(v => !v); setEonetPopup(null); }}
+        style={{
+          position: 'absolute',
+          top: 10,
+          left: 360,
+          zIndex: 10,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+          padding: '6px 12px',
+          borderRadius: 8,
+          border: `1px solid ${eonetVisible ? '#0ea5e9' : '#334155'}`,
+          backgroundColor: eonetVisible ? 'rgba(14,165,233,0.15)' : 'rgba(15,23,42,0.85)',
+          color: eonetVisible ? '#38bdf8' : '#64748b',
+          fontSize: 13,
+          fontWeight: 600,
+          cursor: 'pointer',
+          backdropFilter: 'blur(4px)',
+          transition: 'all 0.15s ease',
+        }}
+      >
+        <span
+          style={{
+            width: 8,
+            height: 8,
+            borderRadius: '50%',
+            backgroundColor: eonetVisible ? '#0ea5e9' : '#334155',
+            display: 'inline-block',
+            flexShrink: 0,
+          }}
+        />
+        Natural Events
       </button>
     </div>
   );
@@ -1153,6 +1399,53 @@ function FirePopupContent({
           <div style={popupLabelStyle()}>Time</div>
           <div style={popupValueStyle()}>{formattedTime} UTC</div>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function EonetPopupContent({
+  categoryLabel,
+  description,
+  geometryDate,
+  hazardKind,
+  sourceLabel,
+  title,
+}: EonetProperties) {
+  const accent = getHazardColor(hazardKind);
+
+  return (
+    <div style={popupCardStyle(240)}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 10 }}>
+        <div>
+          <div style={{ ...popupLabelStyle(), marginBottom: 6 }}>Natural Event</div>
+          <div style={{ fontSize: 14, color: '#0f172a', fontWeight: 800, lineHeight: 1.3, maxWidth: 190 }}>
+            {title ?? 'Unnamed event'}
+          </div>
+        </div>
+        <div style={{ fontSize: 12, color: accent, fontWeight: 800 }}>
+          {categoryLabel ?? 'Event'}
+        </div>
+      </div>
+      <div style={{ display: 'grid', gap: 10 }}>
+        <div>
+          <div style={popupLabelStyle()}>Category</div>
+          <div style={{ ...popupValueStyle(true), color: accent }}>{categoryLabel ?? 'Natural Event'}</div>
+        </div>
+        <div>
+          <div style={popupLabelStyle()}>Source</div>
+          <div style={popupValueStyle()}>{sourceLabel ?? 'NASA EONET'}</div>
+        </div>
+        <div>
+          <div style={popupLabelStyle()}>Date</div>
+          <div style={popupValueStyle()}>{geometryDate ? new Date(geometryDate).toLocaleString() : 'Unknown'}</div>
+        </div>
+        {description && (
+          <div>
+            <div style={popupLabelStyle()}>Detail</div>
+            <div style={popupValueStyle()}>{description}</div>
+          </div>
+        )}
       </div>
     </div>
   );

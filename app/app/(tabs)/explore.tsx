@@ -22,6 +22,8 @@ const USGS_URL =
 const GDACS_URL =
   "https://www.gdacs.org/gdacsapi/api/Events/geteventlist/EVENTS4APP";
 const FIRMS_SOURCE = "MODIS_NRT";
+const EONET_URL =
+  "https://eonet.gsfc.nasa.gov/api/v3/events/geojson?status=open&limit=200";
 
 // ── Layer registry ────────────────────────────────────────────────────────
 // Add future layers here; the tray renders rows automatically.
@@ -34,6 +36,7 @@ const LAYER_CONFIGS: LayerConfig[] = [
   { id: "earthquakes", label: "Earthquakes", color: "#f59e0b" },
   { id: "gdacs", label: "Global Disasters", color: "#ef4444" },
   { id: "wildfires", label: "Wildfires", color: "#ef4444" },
+  { id: "eonet", label: "Natural Events", color: "#0ea5e9" },
 ];
 
 type HazardKind =
@@ -134,6 +137,30 @@ interface FireProperties {
   hazardKind: "wildfire";
 }
 
+interface EonetCategory {
+  id?: string;
+  title?: string;
+}
+
+interface EonetSource {
+  id?: string;
+  url?: string;
+}
+
+interface EonetProperties {
+  id?: string;
+  title?: string;
+  description?: string | null;
+  link?: string;
+  closed?: string | null;
+  categories?: EonetCategory[];
+  sources?: EonetSource[];
+  geometryDate?: string;
+  hazardKind: HazardKind;
+  categoryLabel?: string;
+  sourceLabel?: string;
+}
+
 function getHazardKindFromGdacsEventType(eventType?: string): HazardKind {
   switch (eventType) {
     case "EQ":
@@ -187,6 +214,59 @@ function getGdacsSeverityRadius(alertLevel?: string): number {
   if (alertLevel === "Orange") return 8;
   if (alertLevel === "Green") return 6;
   return 5;
+}
+
+function getHazardKindFromEonetCategory(categoryId?: string): HazardKind {
+  switch (categoryId) {
+    case "severeStorms":
+      return "storm";
+    case "volcanoes":
+      return "volcano";
+    case "seaLakeIce":
+      return "flood";
+    case "floods":
+      return "flood";
+    case "drought":
+      return "drought";
+    default:
+      return "unknown";
+  }
+}
+
+function normalizeEonetFeature(feature: GeoJSON.Feature): GeoJSON.Feature | null {
+  const geometryType = feature.geometry?.type;
+  if (
+    geometryType !== "Point" &&
+    geometryType !== "Polygon" &&
+    geometryType !== "MultiPolygon"
+  ) {
+    return null;
+  }
+
+  const props = feature.properties as
+    | {
+        categories?: EonetCategory[];
+        sources?: EonetSource[];
+        geometryDate?: string;
+        [key: string]: unknown;
+      }
+    | undefined;
+  const primaryCategory = props?.categories?.[0];
+  const categoryId = primaryCategory?.id;
+
+  if (categoryId === "wildfires" || categoryId === "earthquakes") {
+    return null;
+  }
+
+  return {
+    ...feature,
+    properties: {
+      ...feature.properties,
+      hazardKind: getHazardKindFromEonetCategory(categoryId),
+      categoryLabel: primaryCategory?.title ?? "Natural Event",
+      sourceLabel: props?.sources?.[0]?.id ?? "NASA EONET",
+    },
+  };
 }
 
 function normalizeGdacsGeometry(
@@ -658,6 +738,85 @@ function FireCard({
   );
 }
 
+function EonetCard({
+  event,
+  onClose,
+}: {
+  event: EonetProperties;
+  onClose: () => void;
+}) {
+  const accent = getHazardColor(event.hazardKind);
+
+  return (
+    <View
+      style={[
+        styles.detailCard,
+        { borderTopWidth: 3, borderTopColor: accent },
+      ]}
+    >
+      <View style={styles.detailHeader}>
+        <View style={styles.detailTitleBlock}>
+          <Text style={styles.detailEyebrow}>NATURAL EVENT</Text>
+          <Text style={styles.detailName} numberOfLines={2}>
+            {event.title ?? "Unnamed event"}
+          </Text>
+        </View>
+        <TouchableOpacity
+          onPress={onClose}
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        >
+          <Text style={styles.closeBtn}>✕</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.detailBadgeRow}>
+        <View
+          style={[
+            styles.softBadge,
+            { backgroundColor: `${accent}22`, borderColor: `${accent}44` },
+          ]}
+        >
+          <View
+            style={[styles.softBadgeDot, { backgroundColor: accent }]}
+          />
+          <Text style={[styles.softBadgeText, { color: accent }]}>
+            {event.categoryLabel ?? "Natural Event"}
+          </Text>
+        </View>
+      </View>
+
+      <View style={styles.detailGrid}>
+        <View style={styles.detailItem}>
+          <Text style={styles.detailLabel}>CATEGORY</Text>
+          <Text style={styles.detailValueStrong}>
+            {event.categoryLabel ?? "Natural Event"}
+          </Text>
+        </View>
+        <View style={styles.detailItem}>
+          <Text style={styles.detailLabel}>SOURCE</Text>
+          <Text style={styles.detailValue}>
+            {event.sourceLabel ?? "NASA EONET"}
+          </Text>
+        </View>
+        <View style={styles.detailItemWide}>
+          <Text style={styles.detailLabel}>DATE</Text>
+          <Text style={styles.detailValue}>
+            {event.geometryDate
+              ? new Date(event.geometryDate).toLocaleString()
+              : "Unknown"}
+          </Text>
+        </View>
+        {event.description ? (
+          <View style={styles.detailItemWide}>
+            <Text style={styles.detailLabel}>DETAIL</Text>
+            <Text style={styles.detailValue}>{event.description}</Text>
+          </View>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
 export default function DashboardScreen() {
   const [packets, setPackets] = useState<EmergencyPacket[]>([]);
   const [loading, setLoading] = useState(true);
@@ -691,6 +850,14 @@ export default function DashboardScreen() {
     useState<GeoJSON.FeatureCollection | null>(null);
   const [fireSelected, setFireSelected] = useState<FireProperties | null>(null);
   const fireCardAnim = useRef(new Animated.Value(0)).current;
+  const [eonetPointData, setEonetPointData] =
+    useState<GeoJSON.FeatureCollection | null>(null);
+  const [eonetAreaData, setEonetAreaData] =
+    useState<GeoJSON.FeatureCollection | null>(null);
+  const [eonetSelected, setEonetSelected] = useState<EonetProperties | null>(
+    null,
+  );
+  const eonetCardAnim = useRef(new Animated.Value(0)).current;
 
   // ── Layer tray ────────────────────────────────────────────────────────
   // Keyed by LayerConfig.id — extend LAYER_CONFIGS above to add more layers.
@@ -727,6 +894,7 @@ export default function DashboardScreen() {
       setGdacsGeometryColor(null);
     }
     if (id === "wildfires" && fireSelected) deselectFire();
+    if (id === "eonet" && eonetSelected) deselectEonetEvent();
   }
 
   // ── Locate ────────────────────────────────────────────────────────────
@@ -853,6 +1021,43 @@ export default function DashboardScreen() {
     return () => clearInterval(timerId);
   }, []);
 
+  useEffect(() => {
+    async function fetchEonetEvents() {
+      try {
+        const res = await fetch(EONET_URL);
+        if (!res.ok) return;
+        const json = await res.json();
+
+        const rawFeatures = Array.isArray(json.features)
+          ? (json.features as GeoJSON.Feature[])
+          : [];
+
+        const features = rawFeatures
+          .map(normalizeEonetFeature)
+          .filter((feature): feature is GeoJSON.Feature => feature != null)
+          .slice(0, 200);
+
+        setEonetPointData({
+          type: "FeatureCollection",
+          features: features.filter((feature) => feature.geometry?.type === "Point"),
+        });
+        setEonetAreaData({
+          type: "FeatureCollection",
+          features: features.filter((feature) => {
+            const geometryType = feature.geometry?.type;
+            return geometryType === "Polygon" || geometryType === "MultiPolygon";
+          }),
+        });
+      } catch {
+        // Non-critical layer — swallow fetch errors silently
+      }
+    }
+
+    fetchEonetEvents();
+    const timerId = setInterval(fetchEonetEvents, 600_000);
+    return () => clearInterval(timerId);
+  }, []);
+
   const selectEarthquake = useCallback(
     (props: EqProperties) => {
       setSelected(null);
@@ -921,6 +1126,31 @@ export default function DashboardScreen() {
       useNativeDriver: true,
     }).start(() => setFireSelected(null));
   }, [fireCardAnim]);
+
+  const selectEonetEvent = useCallback(
+    (event: EonetProperties) => {
+      setSelected(null);
+      setEqSelected(null);
+      setGdacsSelected(null);
+      setFireSelected(null);
+      setEonetSelected(event);
+      Animated.spring(eonetCardAnim, {
+        toValue: 1,
+        useNativeDriver: true,
+        tension: 80,
+        friction: 10,
+      }).start();
+    },
+    [eonetCardAnim],
+  );
+
+  const deselectEonetEvent = useCallback(() => {
+    Animated.timing(eonetCardAnim, {
+      toValue: 0,
+      duration: 180,
+      useNativeDriver: true,
+    }).start(() => setEonetSelected(null));
+  }, [eonetCardAnim]);
 
   // ── Supabase realtime ─────────────────────────────────────────────────
   useEffect(() => {
@@ -1000,6 +1230,7 @@ export default function DashboardScreen() {
       setEqSelected(null);
       setGdacsSelected(null);
       setFireSelected(null);
+      setEonetSelected(null);
       setSelected(packet);
       Animated.spring(cardAnim, {
         toValue: 1,
@@ -1038,6 +1269,10 @@ export default function DashboardScreen() {
     inputRange: [0, 1],
     outputRange: [300, 0],
   });
+  const eonetCardTranslateY = eonetCardAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [300, 0],
+  });
   const trayOpacity = trayAnim;
   const trayTranslateY = trayAnim.interpolate({
     inputRange: [0, 1],
@@ -1051,6 +1286,7 @@ export default function DashboardScreen() {
   const eqVisible = layerVisibility["earthquakes"] ?? true;
   const gdacsVisible = layerVisibility["gdacs"] ?? true;
   const fireVisible = layerVisibility["wildfires"] ?? true;
+  const eonetVisible = layerVisibility["eonet"] ?? true;
 
   return (
     <View style={styles.container}>
@@ -1157,6 +1393,7 @@ export default function DashboardScreen() {
               if (eqSelected) deselectEarthquake();
               if (gdacsSelected) deselectGdacsEvent();
               if (fireSelected) deselectFire();
+              if (eonetSelected) deselectEonetEvent();
             }}
           >
             <MapboxGL.Camera
@@ -1395,6 +1632,79 @@ export default function DashboardScreen() {
               </MapboxGL.ShapeSource>
             )}
 
+            {eonetAreaData && eonetVisible && (
+              <MapboxGL.ShapeSource id="eonet-areas" shape={eonetAreaData}>
+                <MapboxGL.FillLayer
+                  id="eonet-events-areas"
+                  style={{
+                    fillColor: [
+                      "match",
+                      ["get", "hazardKind"],
+                      "storm",
+                      getHazardColor("storm"),
+                      "flood",
+                      getHazardColor("flood"),
+                      "volcano",
+                      getHazardColor("volcano"),
+                      "drought",
+                      getHazardColor("drought"),
+                      getHazardColor("unknown"),
+                    ] as any,
+                    fillOpacity: 0.16,
+                    fillOutlineColor: [
+                      "match",
+                      ["get", "hazardKind"],
+                      "storm",
+                      getHazardColor("storm"),
+                      "flood",
+                      getHazardColor("flood"),
+                      "volcano",
+                      getHazardColor("volcano"),
+                      "drought",
+                      getHazardColor("drought"),
+                      getHazardColor("unknown"),
+                    ] as any,
+                  }}
+                />
+              </MapboxGL.ShapeSource>
+            )}
+
+            {eonetPointData && eonetVisible && (
+              <MapboxGL.ShapeSource
+                id="eonet-points"
+                shape={eonetPointData}
+                hitbox={{ width: 22, height: 22 }}
+                onPress={(e) => {
+                  const feature = e.features[0];
+                  if (!feature) return;
+                  selectEonetEvent(feature.properties as EonetProperties);
+                }}
+              >
+                <MapboxGL.CircleLayer
+                  id="eonet-events-points"
+                  style={{
+                    circleRadius: 6,
+                    circleColor: [
+                      "match",
+                      ["get", "hazardKind"],
+                      "storm",
+                      getHazardColor("storm"),
+                      "flood",
+                      getHazardColor("flood"),
+                      "volcano",
+                      getHazardColor("volcano"),
+                      "drought",
+                      getHazardColor("drought"),
+                      getHazardColor("unknown"),
+                    ] as any,
+                    circleOpacity: 0.8,
+                    circleStrokeWidth: 1.2,
+                    circleStrokeColor: "rgba(15,23,42,0.7)",
+                  }}
+                />
+              </MapboxGL.ShapeSource>
+            )}
+
             {/* ── Earthquake epicenter dots ────────────────────────── */}
             {eqData && eqVisible && (
               <MapboxGL.ShapeSource
@@ -1600,6 +1910,17 @@ export default function DashboardScreen() {
               ]}
             >
               <FireCard fire={fireSelected} onClose={deselectFire} />
+            </Animated.View>
+          )}
+
+          {eonetSelected && (
+            <Animated.View
+              style={[
+                styles.cardWrapper,
+                { transform: [{ translateY: eonetCardTranslateY }] },
+              ]}
+            >
+              <EonetCard event={eonetSelected} onClose={deselectEonetEvent} />
             </Animated.View>
           )}
 
