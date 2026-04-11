@@ -48,18 +48,18 @@ export interface UserContact {
   profile?: Profile;
 }
 
+import { statusColors, eqColors, palette } from './tokens';
+
 export function severityColor(severity: Severity | null | undefined): string {
-  if (severity === 'critical') return '#7c3aed';
-  if (severity === 'high')     return '#dc2626';
-  if (severity === 'medium')   return '#f59e0b';
-  if (severity === 'low')      return '#22c55e';
-  return '#6b7280';
+  if (severity === 'critical') return eqColors.high;
+  if (severity === 'high')     return eqColors.high;
+  if (severity === 'medium')   return eqColors.medium;
+  if (severity === 'low')      return eqColors.low;
+  return palette.grey400;
 }
 
 export function statusColor(status: string): string {
-  if (status === 'DANGER') return '#dc2626';
-  if (status === 'SAFE') return '#16a34a';
-  return '#6b7280';
+  return statusColors[status as keyof typeof statusColors] ?? statusColors.UNKNOWN;
 }
 
 export function timeSince(dateStr: string | null): string {

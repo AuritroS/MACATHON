@@ -27,6 +27,7 @@ import {
   subscribeDelivery,
   DeliveryInfo,
 } from '@/lib/sync-worker';
+import { useTheme, statusColors, hazardColors, palette } from '@/lib/tokens';
 
 function getDisplayTier(
   tier: ConnectivityTier,
@@ -38,13 +39,14 @@ function getDisplayTier(
 }
 
 function tierColor(display: 'ONLINE' | 'OFFLINE' | 'SATELLITE' | 'MESH'): string {
-  if (display === 'ONLINE') return '#22c55e';
-  if (display === 'SATELLITE') return '#f59e0b';
-  if (display === 'MESH') return '#a855f7';
-  return '#ef4444';
+  if (display === 'ONLINE') return statusColors.SAFE;
+  if (display === 'SATELLITE') return hazardColors.storm; // orange
+  if (display === 'MESH') return hazardColors.volcano; // purple
+  return statusColors.DANGER;
 }
 
 export default function EmergencyScreen() {
+  const theme = useTheme();
   const [connTier, setConnTier] = useState<ConnectivityTier>(getCurrentTier());
   const [unsyncedCount, setUnsyncedCount] = useState(0);
   const [lastDelivery, setLastDelivery] = useState<DeliveryInfo | null>(getLastDelivery());
@@ -90,32 +92,27 @@ export default function EmergencyScreen() {
     async (status: 'SAFE' | 'DANGER') => {
       if (sending) return;
 
-      // Ensure profile exists before sending
-      const profile = await getLocalProfile();
-      if (!profile) {
-        router.push('/profile');
-        return;
-      }
-
       // DANGER → triage screen
       if (status === 'DANGER') {
         router.push('/triage');
         return;
       }
 
+      const profile = await getLocalProfile();
       setSending(true);
       try {
-        const packet = await buildPacket({ status, displayName: profile.display_name ?? undefined });
+        const packet = await buildPacket({ status, displayName: profile?.display_name ?? undefined });
         await writeToOutbox(packet as unknown as Record<string, unknown>);
         await refreshCount();
         flushOutbox();
-      } catch {
-        Alert.alert('Error', 'Failed to queue status packet.');
+      } catch (error) {
+        console.error('Failed to send status:', error);
+        Alert.alert('Error', 'Failed to queue status update');
       } finally {
         setSending(false);
       }
     },
-    [sending, refreshCount]
+    [sending, refreshCount, router],
   );
 
   const toggleSatellite = useCallback((value: boolean) => {
@@ -127,54 +124,54 @@ export default function EmergencyScreen() {
   const badgeColor = tierColor(displayTier);
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]}>
       <ScrollView contentContainerStyle={styles.container} bounces={false}>
         {satMode && (
-          <View style={styles.satelliteBanner}>
+          <View style={[styles.satelliteBanner, { backgroundColor: hazardColors.storm }]}>
             <Text style={styles.satelliteBannerText}>⬡ SATELLITE MODE ACTIVE — 20s DELAY</Text>
           </View>
         )}
 
         <View style={styles.titleRow}>
-          <Text style={styles.title}>Emergency Status</Text>
+          <Text style={[styles.title, { color: theme.textPrimary }]}>Emergency Status</Text>
           <TouchableOpacity onPress={() => router.push('/profile')} style={styles.profileBtn}>
             <Text style={styles.profileBtnText}>👤</Text>
           </TouchableOpacity>
         </View>
 
         {/* Connectivity & sync status */}
-        <View style={styles.statusCard}>
+        <View style={[styles.statusCard, { backgroundColor: theme.surface }]}>
           <View style={[styles.tierBadge, { backgroundColor: badgeColor }]}>
             <Text style={styles.tierText}>{displayTier}</Text>
           </View>
-          <Text style={styles.statusLine}>
+          <Text style={[styles.statusLine, { color: theme.textMuted }]}>
             Unsynced packets:{' '}
-            <Text style={styles.statusHighlight}>{unsyncedCount}</Text>
+            <Text style={[styles.statusHighlight, { color: theme.textSecondary }]}>{unsyncedCount}</Text>
           </Text>
 
           {lastDelivery ? (
             <>
-              <Text style={styles.statusLine}>Last delivery:</Text>
-              <Text style={styles.statusLine}>
+              <Text style={[styles.statusLine, { color: theme.textMuted }]}>Last delivery:</Text>
+              <Text style={[styles.statusLine, { color: theme.textMuted }]}>
                 {'  '}Tier:{' '}
-                <Text style={styles.statusHighlight}>
+                <Text style={[styles.statusHighlight, { color: theme.textSecondary }]}>
                   {lastDelivery.tier.toUpperCase()}
                 </Text>
                 {'  '}Attempt #{lastDelivery.attempts}
               </Text>
-              <Text style={styles.statusSmall}>
+              <Text style={[styles.statusSmall, { color: theme.textFaint }]}>
                 {new Date(lastDelivery.deliveredAt).toLocaleTimeString()}
               </Text>
             </>
           ) : (
-            <Text style={styles.statusLine}>No deliveries yet</Text>
+            <Text style={[styles.statusLine, { color: theme.textMuted }]}>No deliveries yet</Text>
           )}
         </View>
 
         {/* Primary action buttons */}
         <View style={styles.buttonRow}>
           <TouchableOpacity
-            style={[styles.actionButton, styles.safeButton, sending && styles.dimmed]}
+            style={[styles.actionButton, { backgroundColor: statusColors.SAFE }, sending && styles.dimmed]}
             onPress={() => handleStatus('SAFE')}
             disabled={sending}
             activeOpacity={0.8}
@@ -183,7 +180,7 @@ export default function EmergencyScreen() {
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.actionButton, styles.dangerButton, sending && styles.dimmed]}
+            style={[styles.actionButton, { backgroundColor: statusColors.DANGER }, sending && styles.dimmed]}
             onPress={() => handleStatus('DANGER')}
             disabled={sending}
             activeOpacity={0.8}
@@ -193,12 +190,12 @@ export default function EmergencyScreen() {
         </View>
 
         {/* Satellite mode toggle */}
-        <View style={styles.toggleRow}>
-          <Text style={styles.toggleLabel}>Satellite Mode (demo)</Text>
+        <View style={[styles.toggleRow, { backgroundColor: theme.surface }]}>
+          <Text style={[styles.toggleLabel, { color: theme.textSecondary }]}>Satellite Mode (demo)</Text>
           <Switch
             value={satMode}
             onValueChange={toggleSatellite}
-            trackColor={{ false: '#334155', true: '#f59e0b' }}
+            trackColor={{ false: theme.surfaceHigh, true: hazardColors.storm }}
             thumbColor="#fff"
           />
         </View>
@@ -206,18 +203,18 @@ export default function EmergencyScreen() {
         {/* Mesh relay buttons */}
         <View style={styles.meshRow}>
           <TouchableOpacity
-            style={styles.meshButton}
+            style={[styles.meshButton, { backgroundColor: theme.surface }]}
             onPress={() => router.push('/mesh/send')}
           >
-            <Text style={styles.meshButtonText}>QR Send</Text>
-            <Text style={styles.meshButtonSub}>Broadcast packet</Text>
+            <Text style={[styles.meshButtonText, { color: theme.textSecondary }]}>QR Send</Text>
+            <Text style={[styles.meshButtonSub, { color: theme.textFaint }]}>Broadcast packet</Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={styles.meshButton}
+            style={[styles.meshButton, { backgroundColor: theme.surface }]}
             onPress={() => router.push('/mesh/receive')}
           >
-            <Text style={styles.meshButtonText}>QR Receive</Text>
-            <Text style={styles.meshButtonSub}>Relay for others</Text>
+            <Text style={[styles.meshButtonText, { color: theme.textSecondary }]}>QR Receive</Text>
+            <Text style={[styles.meshButtonSub, { color: theme.textFaint }]}>Relay for others</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -228,14 +225,12 @@ export default function EmergencyScreen() {
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: '#0f172a',
   },
   container: {
     padding: 20,
     paddingTop: 24,
   },
   satelliteBanner: {
-    backgroundColor: '#f59e0b',
     borderRadius: 10,
     padding: 10,
     marginBottom: 16,
@@ -254,7 +249,6 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   title: {
-    color: '#f8fafc',
     fontSize: 26,
     fontWeight: '700',
   },
@@ -265,7 +259,6 @@ const styles = StyleSheet.create({
     fontSize: 24,
   },
   statusCard: {
-    backgroundColor: '#1e293b',
     borderRadius: 14,
     padding: 16,
     marginBottom: 28,
@@ -285,15 +278,12 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
   },
   statusLine: {
-    color: '#94a3b8',
     fontSize: 14,
   },
   statusHighlight: {
-    color: '#f1f5f9',
     fontWeight: '600',
   },
   statusSmall: {
-    color: '#475569',
     fontSize: 12,
   },
   buttonRow: {
@@ -308,8 +298,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  safeButton: { backgroundColor: '#16a34a' },
-  dangerButton: { backgroundColor: '#dc2626' },
   dimmed: { opacity: 0.4 },
   actionButtonText: {
     color: '#fff',
@@ -321,13 +309,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#1e293b',
     borderRadius: 14,
     padding: 16,
     marginBottom: 14,
   },
   toggleLabel: {
-    color: '#f1f5f9',
     fontSize: 15,
   },
   meshRow: {
@@ -336,19 +322,16 @@ const styles = StyleSheet.create({
   },
   meshButton: {
     flex: 1,
-    backgroundColor: '#1e293b',
     borderRadius: 14,
     padding: 16,
     alignItems: 'center',
     gap: 4,
   },
   meshButtonText: {
-    color: '#f1f5f9',
     fontSize: 15,
     fontWeight: '600',
   },
   meshButtonSub: {
-    color: '#475569',
     fontSize: 12,
   },
 });

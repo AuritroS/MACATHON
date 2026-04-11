@@ -8,7 +8,8 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "seed:demo": "tsx ./scripts/seed-data.ts"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",

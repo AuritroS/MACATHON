@@ -38,10 +38,10 @@ export function buildPacketDetailModel(packet: EmergencyPacket, profile?: Profil
     triageFields.push({ label: 'Severity', value: packet.severity.toUpperCase(), accent: severityColor(packet.severity), emphasis: true });
   }
   if (packet.is_trapped != null) {
-    triageFields.push({ label: 'Trapped', value: packet.is_trapped ? 'YES' : 'NO', accent: packet.is_trapped ? '#dc2626' : '#22c55e' });
+    triageFields.push({ label: 'Trapped', value: packet.is_trapped ? 'YES' : 'NO', accent: packet.is_trapped ? statusColors.DANGER : statusColors.SAFE });
   }
   if (packet.needs_medical != null) {
-    triageFields.push({ label: 'Needs Medical', value: packet.needs_medical ? 'YES' : 'NO', accent: packet.needs_medical ? '#f59e0b' : '#22c55e' });
+    triageFields.push({ label: 'Needs Medical', value: packet.needs_medical ? 'YES' : 'NO', accent: packet.needs_medical ? eqColors.medium : statusColors.SAFE });
   }
   if (packet.can_move != null) {
     triageFields.push({ label: 'Can Move', value: packet.can_move ? 'YES' : 'NO' });
@@ -82,7 +82,7 @@ export function buildPacketDetailModel(packet: EmergencyPacket, profile?: Profil
   };
 }
 
-import { hazardColors, eqColors } from './tokens';
+import { hazardColors, eqColors, statusColors } from './tokens';
 
 export function getHazardColor(kind: HazardKind): string {
   return hazardColors[kind] ?? hazardColors.unknown;

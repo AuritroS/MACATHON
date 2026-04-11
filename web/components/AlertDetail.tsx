@@ -57,7 +57,7 @@ export default function AlertDetail({ packet, onClose }: Props) {
 
         {packet.note && (
           <p className="text-slate-400 text-sm italic border-t border-slate-700 pt-3 mb-3">
-            "{packet.note}"
+            &ldquo;{packet.note}&rdquo;
           </p>
         )}
 
