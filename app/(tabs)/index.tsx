@@ -1,98 +1,200 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { useRouter } from "expo-router";
+import { useState } from "react";
+import { Alert, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+export default function LoginScreen() {
+  const router = useRouter();
+  const [pin, setPin] = useState("");
+  const [error, setError] = useState("");
 
-export default function HomeScreen() {
+  const correctPin = "1234";
+
+  const handleLogin = () => {
+    if (pin === "") {
+      setError("Please enter your PIN.");
+    } else if (pin === correctPin) {
+      setError("");
+      router.push("/emergency");
+    } else {
+      setError("Incorrect PIN. Please try again.");
+    }
+  };
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+    <View style={styles.container}>
+      <TouchableOpacity
+        style={styles.topEmergencyButton}
+        onPress={() => Alert.alert("Emergency", "Emergency alert triggered.")}
+      >
+        <Text style={styles.topEmergencyText}>HELP</Text>
+      </TouchableOpacity>
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+      <View style={styles.card}>
+        <Text style={styles.title}>Log In</Text>
+
+        <Text style={styles.label}>Enter PIN</Text>
+        <TextInput
+          style={styles.input}
+          placeholder="4-digit PIN"
+          keyboardType="numeric"
+          secureTextEntry
+          maxLength={4}
+          value={pin}
+          onChangeText={setPin}
+        />
+
+        {error !== "" && <Text style={styles.errorText}>{error}</Text>}
+
+        <TouchableOpacity style={styles.primaryButton} onPress={handleLogin}>
+          <Text style={styles.primaryButtonText}>Login</Text>
+        </TouchableOpacity>
+
+        <Text style={styles.smallText}>Forgot PIN?</Text>
+
+        <Text style={styles.orText}>------------------- or -------------------</Text>
+
+        <TouchableOpacity style={styles.secondaryButton}>
+          <Text style={styles.secondaryButtonText}>Continue with Google</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.secondaryButton}>
+          <Text style={styles.secondaryButtonText}>Continue with Facebook</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity onPress={() => router.push("/signup")}>
+          <Text style={styles.bottomLink}>Need an account? Sign Up</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.bottomNav}>
+        <TouchableOpacity onPress={() => router.push("/")}>
+          <Text style={styles.navActive}>Login</Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => router.push("/signup")}>
+          <Text style={styles.navItem}>Sign Up</Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => router.push("/terms")}>
+          <Text style={styles.navItem}>Terms</Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => router.push("/emergency")}>
+          <Text style={styles.navItem}>Emergency</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  container: {
+    flex: 1,
+    backgroundColor: "#f4f4f4",
+    justifyContent: "space-between",
+    paddingTop: 55,
+    paddingBottom: 25,
+    paddingHorizontal: 20,
   },
-  stepContainer: {
-    gap: 8,
+  topEmergencyButton: {
+    alignSelf: "center",
+    backgroundColor: "#f7bcbc",
+    paddingVertical: 14,
+    paddingHorizontal: 40,
+    borderRadius: 18,
+    marginBottom: 10,
+  },
+  topEmergencyText: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: "#7a1111",
+  },
+  card: {
+    backgroundColor: "#fff",
+    borderRadius: 18,
+    padding: 24,
+    borderWidth: 1.5,
+    borderColor: "#d9d9d9",
+  },
+  title: {
+    fontSize: 30,
+    textAlign: "center",
+    marginBottom: 24,
+    fontWeight: "600",
+  },
+  label: {
+    fontSize: 16,
     marginBottom: 8,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  input: {
+    borderWidth: 1.5,
+    borderColor: "#cfcfcf",
+    borderRadius: 12,
+    padding: 14,
+    fontSize: 16,
+    marginBottom: 10,
+    backgroundColor: "#fff",
+  },
+  errorText: {
+    color: "red",
+    marginBottom: 10,
+    textAlign: "center",
+  },
+  primaryButton: {
+    backgroundColor: "#8ec5ff",
+    borderRadius: 12,
+    paddingVertical: 14,
+    marginTop: 6,
+  },
+  primaryButtonText: {
+    textAlign: "center",
+    color: "#fff",
+    fontSize: 17,
+    fontWeight: "600",
+  },
+  smallText: {
+    textAlign: "center",
+    marginTop: 10,
+    marginBottom: 12,
+    color: "#666",
+  },
+  orText: {
+    textAlign: "center",
+    color: "#777",
+    marginBottom: 12,
+  },
+  secondaryButton: {
+    borderWidth: 1.2,
+    borderColor: "#cfcfcf",
+    borderRadius: 12,
+    paddingVertical: 12,
+    marginBottom: 10,
+    backgroundColor: "#fff",
+  },
+  secondaryButtonText: {
+    textAlign: "center",
+    fontSize: 15,
+    color: "#333",
+  },
+  bottomLink: {
+    textAlign: "center",
+    marginTop: 12,
+    color: "#2a6fdb",
+  },
+  bottomNav: {
+    flexDirection: "row",
+    justifyContent: "space-around",
+    backgroundColor: "#fff",
+    paddingVertical: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "#ddd",
+    marginTop: 15,
+  },
+  navItem: {
+    color: "#666",
+    fontSize: 14,
+  },
+  navActive: {
+    color: "#2a6fdb",
+    fontSize: 14,
+    fontWeight: "700",
   },
 });
