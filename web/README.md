@@ -1,6 +1,6 @@
-# <project-name> Web Dashboard
+# CrisisMapr Web Dashboard
 
-This directory contains the command dashboard for `<project-name>`.
+This directory contains the command dashboard for `CrisisMapr`.
 
 The dashboard is the responder-facing surface of the system. It receives delivered packets through Supabase Realtime, renders them in a live operational view, and combines them with hazard intelligence for dispatch and situational awareness.
 
