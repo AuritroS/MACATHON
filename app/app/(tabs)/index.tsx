@@ -207,6 +207,7 @@ export default function EmergencyScreen() {
   );
   const [confirmation, setConfirmation] = useState<ConfirmationState>(null);
   const [triageOpen, setTriageOpen] = useState(false);
+  const [demoControlsOpen, setDemoControlsOpen] = useState(false);
   const [isTrapped, setIsTrapped] = useState(false);
   const [needsMedical, setNeedsMedical] = useState(false);
   const [canMove, setCanMove] = useState(true);
@@ -839,6 +840,7 @@ export default function EmergencyScreen() {
               {
                 backgroundColor: "rgba(255,255,255,0.02)",
                 borderColor: theme.borderSubtle,
+                opacity: 0.3,
               },
             ]}
           >
@@ -920,171 +922,209 @@ export default function EmergencyScreen() {
               {
                 backgroundColor: "rgba(255,255,255,0.02)",
                 borderColor: theme.borderSubtle,
-                opacity: 0.3,
               },
             ]}
           >
-            <View style={styles.demoHeaderCopy}>
-              <Text style={[styles.demoTitle, { color: theme.textPrimary }]}>
-                Demo Controls
-              </Text>
-              <Text style={[styles.demoBody, { color: theme.textMuted }]}>
-                Adjust connection and delivery behavior for testing.
-              </Text>
-            </View>
-
-            <View style={styles.demoGroup}>
-              <Text style={[styles.demoLabel, { color: theme.textDisabled }]}>
-                Connection
-              </Text>
-              <View style={styles.presetGrid}>
-                {NETWORK_PRESETS.map((preset) => {
-                  const active =
-                    (preset.key === "auto" && simulatedTier === null) ||
-                    preset.key === simulatedTier;
-                  return (
-                    <TouchableOpacity
-                      key={preset.key}
-                      style={[
-                        styles.presetButton,
-                        {
-                          backgroundColor: active
-                            ? theme.primarySubtle
-                            : theme.surfaceHigh,
-                          borderColor: active
-                            ? theme.primary
-                            : theme.borderSubtle,
-                        },
-                      ]}
-                      onPress={() =>
-                        handleNetworkPreset(
-                          preset.key === "auto" ? null : preset.key,
-                        )
-                      }
-                      activeOpacity={0.82}
-                    >
-                      <Text
-                        style={[
-                          styles.presetTitle,
-                          {
-                            color: active
-                              ? theme.textPrimary
-                              : theme.textSecondary,
-                          },
-                        ]}
-                      >
-                        {preset.label}
-                      </Text>
-                      <Text
-                        style={[
-                          styles.presetBody,
-                          { color: active ? theme.textMuted : theme.textFaint },
-                        ]}
-                      >
-                        {preset.description}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </View>
-
-            <View style={styles.demoGroup}>
-              <Text style={[styles.demoLabel, { color: theme.textDisabled }]}>
-                Delivery
-              </Text>
-              <View style={styles.presetGrid}>
-                {FAILURE_PRESETS.map((preset) => {
-                  const active = preset.key === demoFailureMode;
-                  return (
-                    <TouchableOpacity
-                      key={preset.key}
-                      style={[
-                        styles.presetButton,
-                        {
-                          backgroundColor: active
-                            ? "rgba(249,115,22,0.12)"
-                            : theme.surfaceHigh,
-                          borderColor: active
-                            ? hazardColors.storm
-                            : theme.borderSubtle,
-                        },
-                      ]}
-                      onPress={() => handleFailureMode(preset.key)}
-                      activeOpacity={0.82}
-                    >
-                      <Text
-                        style={[
-                          styles.presetTitle,
-                          {
-                            color: active
-                              ? theme.textPrimary
-                              : theme.textSecondary,
-                          },
-                        ]}
-                      >
-                        {preset.label}
-                      </Text>
-                      <Text
-                        style={[
-                          styles.presetBody,
-                          { color: active ? theme.textMuted : theme.textFaint },
-                        ]}
-                      >
-                        {preset.description}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </View>
-
-            <View
-              style={[
-                styles.syncStatusCard,
-                {
-                  backgroundColor: `${syncStatusAccent}14`,
-                  borderColor: `${syncStatusAccent}44`,
-                },
-              ]}
-            >
-              <View style={styles.syncStatusHeader}>
-                <Text
-                  style={[styles.syncStatusTitle, { color: syncStatusAccent }]}
-                >
-                  {syncStatus?.title ?? "Ready"}
-                </Text>
-                <Text
-                  style={[styles.syncStatusMeta, { color: theme.textDisabled }]}
-                >
-                  {simulatedTier ? `Set to ${simulatedTier}` : "Live network"}
-                </Text>
-              </View>
-              <Text style={[styles.syncStatusBody, { color: theme.textMuted }]}>
-                {syncStatus?.detail ??
-                  "Send an update or retry saved items to check behavior."}
-              </Text>
-            </View>
-
             <TouchableOpacity
-              style={[
-                styles.flushButton,
-                {
-                  backgroundColor: "rgba(106,178,255,0.08)",
-                  borderColor: theme.borderSubtle,
-                },
-              ]}
-              onPress={() => void flushOutbox()}
+              style={styles.demoToggleHeader}
+              onPress={() => setDemoControlsOpen((current) => !current)}
+              activeOpacity={0.82}
             >
+              <View style={styles.demoHeaderCopy}>
+                <Text style={[styles.demoTitle, { color: theme.textPrimary }]}>
+                  Demo Controls
+                </Text>
+                <Text style={[styles.demoBody, { color: theme.textMuted }]}>
+                  Adjust connection and delivery behavior for testing.
+                </Text>
+              </View>
               <Ionicons
-                name="refresh"
-                size={scaleSize(15)}
-                color={theme.primary}
+                name={demoControlsOpen ? "chevron-up" : "chevron-down"}
+                size={scaleSize(18)}
+                color={theme.textMuted}
               />
-              <Text style={[styles.flushButtonText, { color: theme.primary }]}>
-                Retry Saved Items
-              </Text>
             </TouchableOpacity>
+
+            {demoControlsOpen ? (
+              <>
+                <View style={styles.demoGroup}>
+                  <Text
+                    style={[styles.demoLabel, { color: theme.textDisabled }]}
+                  >
+                    Connection
+                  </Text>
+                  <View style={styles.presetGrid}>
+                    {NETWORK_PRESETS.map((preset) => {
+                      const active =
+                        (preset.key === "auto" && simulatedTier === null) ||
+                        preset.key === simulatedTier;
+                      return (
+                        <TouchableOpacity
+                          key={preset.key}
+                          style={[
+                            styles.presetButton,
+                            {
+                              backgroundColor: active
+                                ? theme.primarySubtle
+                                : theme.surfaceHigh,
+                              borderColor: active
+                                ? theme.primary
+                                : theme.borderSubtle,
+                            },
+                          ]}
+                          onPress={() =>
+                            handleNetworkPreset(
+                              preset.key === "auto" ? null : preset.key,
+                            )
+                          }
+                          activeOpacity={0.82}
+                        >
+                          <Text
+                            style={[
+                              styles.presetTitle,
+                              {
+                                color: active
+                                  ? theme.textPrimary
+                                  : theme.textSecondary,
+                              },
+                            ]}
+                          >
+                            {preset.label}
+                          </Text>
+                          <Text
+                            style={[
+                              styles.presetBody,
+                              {
+                                color: active
+                                  ? theme.textMuted
+                                  : theme.textFaint,
+                              },
+                            ]}
+                          >
+                            {preset.description}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <View style={styles.demoGroup}>
+                  <Text
+                    style={[styles.demoLabel, { color: theme.textDisabled }]}
+                  >
+                    Delivery
+                  </Text>
+                  <View style={styles.presetGrid}>
+                    {FAILURE_PRESETS.map((preset) => {
+                      const active = preset.key === demoFailureMode;
+                      return (
+                        <TouchableOpacity
+                          key={preset.key}
+                          style={[
+                            styles.presetButton,
+                            {
+                              backgroundColor: active
+                                ? "rgba(249,115,22,0.12)"
+                                : theme.surfaceHigh,
+                              borderColor: active
+                                ? hazardColors.storm
+                                : theme.borderSubtle,
+                            },
+                          ]}
+                          onPress={() => handleFailureMode(preset.key)}
+                          activeOpacity={0.82}
+                        >
+                          <Text
+                            style={[
+                              styles.presetTitle,
+                              {
+                                color: active
+                                  ? theme.textPrimary
+                                  : theme.textSecondary,
+                              },
+                            ]}
+                          >
+                            {preset.label}
+                          </Text>
+                          <Text
+                            style={[
+                              styles.presetBody,
+                              {
+                                color: active
+                                  ? theme.textMuted
+                                  : theme.textFaint,
+                              },
+                            ]}
+                          >
+                            {preset.description}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <View
+                  style={[
+                    styles.syncStatusCard,
+                    {
+                      backgroundColor: `${syncStatusAccent}14`,
+                      borderColor: `${syncStatusAccent}44`,
+                    },
+                  ]}
+                >
+                  <View style={styles.syncStatusHeader}>
+                    <Text
+                      style={[
+                        styles.syncStatusTitle,
+                        { color: syncStatusAccent },
+                      ]}
+                    >
+                      {syncStatus?.title ?? "Ready"}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.syncStatusMeta,
+                        { color: theme.textDisabled },
+                      ]}
+                    >
+                      {simulatedTier
+                        ? `Set to ${simulatedTier}`
+                        : "Live network"}
+                    </Text>
+                  </View>
+                  <Text
+                    style={[styles.syncStatusBody, { color: theme.textMuted }]}
+                  >
+                    {syncStatus?.detail ??
+                      "Send an update or retry saved items to check behavior."}
+                  </Text>
+                </View>
+
+                <TouchableOpacity
+                  style={[
+                    styles.flushButton,
+                    {
+                      backgroundColor: "rgba(106,178,255,0.08)",
+                      borderColor: theme.borderSubtle,
+                    },
+                  ]}
+                  onPress={() => void flushOutbox()}
+                >
+                  <Ionicons
+                    name="refresh"
+                    size={scaleSize(15)}
+                    color={theme.primary}
+                  />
+                  <Text
+                    style={[styles.flushButtonText, { color: theme.primary }]}
+                  >
+                    Retry Saved Items
+                  </Text>
+                </TouchableOpacity>
+              </>
+            ) : null}
           </View>
         </View>
       </ScrollView>
@@ -1469,9 +1509,16 @@ const styles = StyleSheet.create({
     borderWidth: chrome.cardBorderWidth,
     padding: spacing.sm,
     gap: spacing.sm,
+    opacity: 0.3,
   },
   demoHeaderCopy: {
+    flex: 1,
     gap: scaleSize(4),
+  },
+  demoToggleHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
   },
   demoTitle: {
     fontSize: scaleFont(12),
