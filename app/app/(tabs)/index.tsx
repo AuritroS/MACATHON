@@ -57,6 +57,9 @@ type ConfirmationState = {
   message: string;
 } | null;
 
+const DEMO_FORCE_NETWORK_UNAVAILABLE = true;
+const DEMO_FORCE_SEND_FAILURE = true;
+
 const SEVERITIES: { key: Severity; label: string }[] = [
   { key: "low", label: "Low" },
   { key: "medium", label: "Medium" },
@@ -232,6 +235,14 @@ export default function EmergencyScreen() {
       startConnectivity();
       startSyncWorker();
       setSatelliteMode(false);
+      if (DEMO_FORCE_NETWORK_UNAVAILABLE) {
+        setSimulatedTierState("offline");
+        setSimulatedTier("offline");
+      }
+      if (DEMO_FORCE_SEND_FAILURE) {
+        setDemoFailureModeState("server_error");
+        setDemoFailureMode("server_error");
+      }
       refreshCount();
     });
 
@@ -306,9 +317,13 @@ export default function EmergencyScreen() {
 
         showConfirmation(
           status,
-          status === "DANGER"
-            ? "SOS signal sent. Triage details attached."
-            : "Safe status update sent.",
+          DEMO_FORCE_NETWORK_UNAVAILABLE || connTier !== "direct"
+            ? status === "DANGER"
+              ? "Network unavailable. SOS saved on this device for demo mode."
+              : "Network unavailable. Safe update saved on this device for demo mode."
+            : status === "DANGER"
+              ? "SOS signal sent. Triage details attached."
+              : "Safe status update sent.",
         );
       } catch (error) {
         console.error("Failed to queue status:", error);
@@ -327,6 +342,7 @@ export default function EmergencyScreen() {
       sendingKind,
       severity,
       showConfirmation,
+      connTier,
     ],
   );
 
@@ -836,11 +852,10 @@ export default function EmergencyScreen() {
 
           <View
             style={[
-              styles.demoCard,
+              styles.sectionCard,
               {
                 backgroundColor: "rgba(255,255,255,0.02)",
                 borderColor: theme.borderSubtle,
-                opacity: 0.3,
               },
             ]}
           >
@@ -911,6 +926,7 @@ export default function EmergencyScreen() {
           </View>
         </View>
 
+        {/*
         <View style={styles.sectionBlock}>
           <Text style={[styles.sectionEyebrow, { color: theme.textDisabled }]}>
             Demo Controls
@@ -1127,6 +1143,7 @@ export default function EmergencyScreen() {
             ) : null}
           </View>
         </View>
+        */}
       </ScrollView>
     </SafeAreaView>
   );
@@ -1503,6 +1520,12 @@ const styles = StyleSheet.create({
     fontSize: scaleFont(9),
     textAlign: "right",
     marginTop: scaleSize(-4),
+  },
+  sectionCard: {
+    borderRadius: radius.md,
+    borderWidth: chrome.cardBorderWidth,
+    padding: spacing.sm,
+    gap: spacing.sm,
   },
   demoCard: {
     borderRadius: radius.md,
