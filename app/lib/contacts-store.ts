@@ -47,6 +47,10 @@ export async function addContact(
   contactProfileId: string,
   nickname?: string
 ): Promise<void> {
+  if (ownerProfileId === contactProfileId) {
+    throw new Error('You cannot add your own account to your contacts.');
+  }
+
   const { error } = await supabase.from('user_contacts').insert({
     owner_id: ownerProfileId,
     contact_id: contactProfileId,

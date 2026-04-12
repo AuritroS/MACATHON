@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
+import { router } from "expo-router";
 import {
   getLocalProfile,
   searchProfiles,
@@ -27,6 +28,55 @@ import {
 import { timeSince } from "@/lib/hazardPresentation";
 import { useTheme, statusColors } from "@/lib/tokens";
 import { chrome, radius, spacing } from "@/lib/design-system";
+
+function errorMessage(error: unknown, fallback: string): string {
+  if (!error || typeof error !== "object") return fallback;
+
+  const maybeError = error as {
+    code?: string;
+    message?: string;
+    details?: string;
+  };
+
+  if (maybeError.code === "23505") {
+    return "This account is already in your contacts.";
+  }
+
+  if (maybeError.code === "23503") {
+    return "That account could not be found. Refresh and try again.";
+  }
+
+  if (
+    typeof maybeError.message === "string" &&
+    maybeError.message.toLowerCase().includes("own contacts")
+  ) {
+    return "You cannot add your own account as a contact.";
+  }
+
+  if (typeof maybeError.message === "string" && maybeError.message.trim()) {
+    return maybeError.message;
+  }
+
+  if (typeof maybeError.details === "string" && maybeError.details.trim()) {
+    return maybeError.details;
+  }
+
+  return fallback;
+}
+
+function redirectToProfileSetup() {
+  Alert.alert(
+    "Profile Required",
+    "You need to create your account profile before adding contacts.",
+    [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Set Up Profile",
+        onPress: () => router.push("/profile"),
+      },
+    ],
+  );
+}
 
 function getStatusColor(status: string | null | undefined): string {
   if (status === "DANGER") return statusColors.DANGER;
@@ -280,19 +330,31 @@ export default function ContactsTabScreen() {
   const [searchResults, setSearchResults] = useState<Profile[]>([]);
   const [loadingContacts, setLoadingContacts] = useState(true);
   const [searching, setSearching] = useState(false);
+  const [addingContactId, setAddingContactId] = useState<string | null>(null);
 
   useEffect(() => {
-    getLocalProfile().then((profile) => {
-      if (profile) {
-        setMyProfileId(profile.id);
-        getContacts(profile.id).then((data) => {
-          setContacts(data);
+    async function bootstrap() {
+      try {
+        const profile = await getLocalProfile();
+        if (!profile) {
           setLoadingContacts(false);
-        });
-      } else {
+          return;
+        }
+
+        setMyProfileId(profile.id);
+        const data = await getContacts(profile.id);
+        setContacts(data);
+      } catch (error) {
+        Alert.alert(
+          "Error",
+          errorMessage(error, "Failed to load contacts. Check connection."),
+        );
+      } finally {
         setLoadingContacts(false);
       }
-    });
+    }
+
+    void bootstrap();
   }, []);
 
   const loadContacts = useCallback(async (profileId: string) => {
@@ -302,6 +364,11 @@ export default function ContactsTabScreen() {
 
   async function handleSearch() {
     if (!searchQuery.trim()) return;
+    if (!myProfileId) {
+      redirectToProfileSetup();
+      return;
+    }
+
     setSearching(true);
     try {
       const results = await searchProfiles(searchQuery.trim());
@@ -311,23 +378,35 @@ export default function ContactsTabScreen() {
           (result) => result.id !== myProfileId && !addedIds.has(result.id),
         ),
       );
-    } catch {
-      Alert.alert("Error", "Search failed. Check connection.");
+    } catch (error) {
+      Alert.alert(
+        "Error",
+        errorMessage(error, "Search failed. Check connection."),
+      );
     } finally {
       setSearching(false);
     }
   }
 
   async function handleAdd(contactProfileId: string) {
-    if (!myProfileId) return;
+    if (!myProfileId) {
+      redirectToProfileSetup();
+      return;
+    }
+
+    setAddingContactId(contactProfileId);
     try {
       await addContact(myProfileId, contactProfileId);
       await loadContacts(myProfileId);
       setSearchResults((prev) =>
         prev.filter((result) => result.id !== contactProfileId),
       );
-    } catch {
-      Alert.alert("Error", "Could not add contact.");
+    } catch (error) {
+      Alert.alert("Error", errorMessage(error, "Could not add contact."));
+    } finally {
+      setAddingContactId((current) =>
+        current === contactProfileId ? null : current,
+      );
     }
   }
 
@@ -369,7 +448,7 @@ export default function ContactsTabScreen() {
               Contacts
             </Text>
             <Text style={[styles.subtitle, { color: theme.textMuted }]}>
-              Monitor your network's status and access emergency details at a
+              Monitor your network&apos;s status and access emergency details at a
               glance.
             </Text>
 
@@ -463,8 +542,13 @@ export default function ContactsTabScreen() {
                     <TouchableOpacity
                       style={[styles.addBtn, { backgroundColor: theme.safe }]}
                       onPress={() => handleAdd(result.id)}
+                      disabled={addingContactId === result.id}
                     >
-                      <Text style={styles.addBtnText}>Add</Text>
+                      {addingContactId === result.id ? (
+                        <ActivityIndicator color="#fff" size="small" />
+                      ) : (
+                        <Text style={styles.addBtnText}>Add</Text>
+                      )}
                     </TouchableOpacity>
                   </View>
                 ))}
