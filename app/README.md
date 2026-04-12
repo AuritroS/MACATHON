@@ -1,6 +1,6 @@
-# <project-name> Mobile App
+# CrisisMapr Mobile App
 
-This directory contains the field app for `<project-name>`.
+This directory contains the field app for `CrisisMapr`.
 
 The mobile app is responsible for collecting emergency reports at the edge of the network and keeping them durable until delivery succeeds. It handles report capture, local persistence, connectivity-aware retry, and QR-based relay between devices.
 
