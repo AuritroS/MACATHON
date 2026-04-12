@@ -5,102 +5,310 @@ import {
   StyleSheet,
   TouchableOpacity,
   ActivityIndicator,
+  ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import QRCode from 'react-native-qrcode-svg';
 import { getOldestUnsynced } from '@/lib/outbox';
+import { chrome, radius, spacing } from '@/lib/design-system';
+import { useTheme } from '@/lib/tokens';
 
 export default function MeshSendScreen() {
+  const theme = useTheme();
   const [qrData, setQrData] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [displayName, setDisplayName] = useState<string>('');
 
   useEffect(() => {
-    loadPacket();
+    void loadPacket();
   }, []);
 
   async function loadPacket() {
     const row = await getOldestUnsynced();
     if (!row) {
-      setError('No unsynced packets in outbox.\nPress SAFE or DANGER first.');
+      setError('There are no saved updates ready to share right now.');
       return;
     }
+
     try {
       const parsed = JSON.parse(row.payload);
       setDisplayName(parsed.display_name ?? parsed.user_id?.slice(0, 8) ?? '');
       const encoded = btoa(unescape(encodeURIComponent(row.payload)));
       setQrData(encoded);
     } catch {
-      setError('Failed to encode packet.');
+      setError('This update could not be prepared for sharing.');
     }
   }
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <View style={styles.container}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <Text style={styles.backText}>← Back</Text>
+    <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]}>
+      <ScrollView contentContainerStyle={styles.container} bounces={false}>
+        <TouchableOpacity
+          style={[
+            styles.backButton,
+            { backgroundColor: theme.surface, borderColor: theme.borderSubtle },
+          ]}
+          onPress={() => router.back()}
+          activeOpacity={0.82}
+        >
+          <Ionicons name="chevron-back" size={16} color={theme.textSecondary} />
+          <Text style={[styles.backText, { color: theme.textSecondary }]}>Back</Text>
         </TouchableOpacity>
 
-        <Text style={styles.title}>QR Mesh Send</Text>
-        <Text style={styles.subtitle}>
-          Show this code to a device with connectivity to relay your status.
-        </Text>
-
-        {error ? (
-          <View style={styles.errorBox}>
-            <Text style={styles.errorText}>{error}</Text>
-          </View>
-        ) : qrData ? (
-          <>
-            <View style={styles.qrWrapper}>
-              <QRCode value={qrData} size={260} backgroundColor="#fff" color="#0f172a" />
+        <View
+          style={[
+            styles.heroCard,
+            { backgroundColor: theme.surface, borderColor: theme.borderSubtle },
+          ]}
+        >
+          <View style={styles.heroRow}>
+            <View
+              style={[
+                styles.iconBadge,
+                { backgroundColor: theme.primarySubtle, borderColor: theme.borderSubtle },
+              ]}
+            >
+              <Ionicons name="qr-code-outline" size={18} color={theme.primary} />
             </View>
-            {displayName ? (
-              <Text style={styles.packetInfo}>Packet for: {displayName}</Text>
-            ) : null}
-            <Text style={styles.hint}>Oldest unsynced packet • base64-encoded</Text>
-          </>
-        ) : (
-          <ActivityIndicator color="#60a5fa" style={{ marginTop: 60 }} />
-        )}
-      </View>
+            <View style={styles.heroCopy}>
+              <Text style={[styles.eyebrow, { color: theme.textDisabled }]}>
+                Device Transfer
+              </Text>
+              <Text style={[styles.title, { color: theme.textPrimary }]}>Send</Text>
+              <Text style={[styles.subtitle, { color: theme.textMuted }]}>
+                Show this code on your screen so another phone can collect the saved
+                update.
+              </Text>
+            </View>
+          </View>
+
+          {error ? (
+            <View
+              style={[
+                styles.messageCard,
+                {
+                  backgroundColor: theme.surfaceHigh,
+                  borderColor: theme.borderSubtle,
+                },
+              ]}
+            >
+              <Ionicons name="alert-circle-outline" size={18} color={theme.textMuted} />
+              <Text style={[styles.messageText, { color: theme.textMuted }]}>
+                {error}
+              </Text>
+            </View>
+          ) : qrData ? (
+            <>
+              <View
+                style={[
+                  styles.qrCard,
+                  { backgroundColor: '#ffffff', borderColor: theme.borderSubtle },
+                ]}
+              >
+                <QRCode value={qrData} size={248} backgroundColor="#ffffff" color="#0f172a" />
+              </View>
+
+              <View style={styles.infoGrid}>
+                <View
+                  style={[
+                    styles.infoCard,
+                    { backgroundColor: theme.surfaceHigh, borderColor: theme.borderSubtle },
+                  ]}
+                >
+                  <Text style={[styles.infoLabel, { color: theme.textDisabled }]}>
+                    Shared For
+                  </Text>
+                  <Text style={[styles.infoValue, { color: theme.textPrimary }]}>
+                    {displayName || 'Saved contact'}
+                  </Text>
+                </View>
+                <View
+                  style={[
+                    styles.infoCard,
+                    { backgroundColor: theme.surfaceHigh, borderColor: theme.borderSubtle },
+                  ]}
+                >
+                  <Text style={[styles.infoLabel, { color: theme.textDisabled }]}>
+                    Transfer Type
+                  </Text>
+                  <Text style={[styles.infoValue, { color: theme.textPrimary }]}>
+                    QR share
+                  </Text>
+                </View>
+              </View>
+
+              <View
+                style={[
+                  styles.tipCard,
+                  { backgroundColor: theme.surfaceHigh, borderColor: theme.borderSubtle },
+                ]}
+              >
+                <Text style={[styles.tipTitle, { color: theme.textPrimary }]}>
+                  Keep the code steady
+                </Text>
+                <Text style={[styles.tipBody, { color: theme.textMuted }]}>
+                  Hold this screen in good light until the other phone finishes
+                  scanning.
+                </Text>
+              </View>
+            </>
+          ) : (
+            <View
+              style={[
+                styles.loaderCard,
+                { backgroundColor: theme.surfaceHigh, borderColor: theme.borderSubtle },
+              ]}
+            >
+              <ActivityIndicator color={theme.primary} />
+              <Text style={[styles.loaderText, { color: theme.textMuted }]}>
+                Preparing your transfer code.
+              </Text>
+            </View>
+          )}
+        </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#0f172a' },
-  container: { flex: 1, paddingHorizontal: 24, paddingTop: 16, alignItems: 'center' },
-  backBtn: { alignSelf: 'flex-start', marginBottom: 20 },
-  backText: { color: '#60a5fa', fontSize: 16 },
-  title: { color: '#f8fafc', fontSize: 24, fontWeight: '700', marginBottom: 8 },
-  subtitle: {
-    color: '#94a3b8',
-    fontSize: 14,
-    textAlign: 'center',
-    marginBottom: 36,
-    lineHeight: 20,
+  safe: {
+    flex: 1,
   },
-  qrWrapper: {
-    backgroundColor: '#fff',
-    padding: 20,
-    borderRadius: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 12,
-    elevation: 8,
+  container: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg,
+    paddingBottom: 40,
+    gap: spacing.lg,
   },
-  packetInfo: { color: '#60a5fa', fontSize: 14, marginTop: 20 },
-  hint: { color: '#334155', fontSize: 12, marginTop: 8 },
-  errorBox: {
-    backgroundColor: '#1e293b',
-    borderRadius: 14,
-    padding: 24,
+  backButton: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 40,
+    gap: 4,
+    borderRadius: radius.md,
+    borderWidth: chrome.cardBorderWidth,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 7,
   },
-  errorText: { color: '#94a3b8', fontSize: 15, textAlign: 'center', lineHeight: 22 },
+  backText: {
+    fontSize: 11,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+  },
+  heroCard: {
+    borderRadius: radius.lg,
+    borderWidth: chrome.cardBorderWidth,
+    padding: spacing.md,
+    gap: spacing.md,
+    ...chrome.ambientShadow,
+  },
+  heroRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+  },
+  iconBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.md,
+    borderWidth: chrome.cardBorderWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroCopy: {
+    flex: 1,
+    gap: 3,
+  },
+  eyebrow: {
+    fontSize: 10,
+    lineHeight: 12,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+    letterSpacing: 0.7,
+  },
+  title: {
+    fontSize: 24,
+    lineHeight: 28,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+  },
+  subtitle: {
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  qrCard: {
+    alignSelf: 'center',
+    borderRadius: radius.lg,
+    borderWidth: chrome.cardBorderWidth,
+    padding: spacing.md,
+    ...chrome.ambientShadow,
+  },
+  infoGrid: {
+    flexDirection: 'row',
+    gap: spacing.xs,
+  },
+  infoCard: {
+    flex: 1,
+    borderRadius: radius.md,
+    borderWidth: chrome.cardBorderWidth,
+    padding: spacing.sm,
+    gap: 2,
+  },
+  infoLabel: {
+    fontSize: 9,
+    lineHeight: 11,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+  },
+  infoValue: {
+    fontSize: 13,
+    lineHeight: 16,
+    fontWeight: '700',
+  },
+  tipCard: {
+    borderRadius: radius.md,
+    borderWidth: chrome.cardBorderWidth,
+    padding: spacing.sm,
+    gap: 4,
+  },
+  tipTitle: {
+    fontSize: 12,
+    lineHeight: 15,
+    fontWeight: '700',
+  },
+  tipBody: {
+    fontSize: 11,
+    lineHeight: 15,
+  },
+  messageCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    borderRadius: radius.md,
+    borderWidth: chrome.cardBorderWidth,
+    padding: spacing.sm,
+  },
+  messageText: {
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  loaderCard: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    borderRadius: radius.md,
+    borderWidth: chrome.cardBorderWidth,
+    paddingVertical: spacing.xl,
+    paddingHorizontal: spacing.md,
+  },
+  loaderText: {
+    fontSize: 11,
+    lineHeight: 15,
+  },
 });

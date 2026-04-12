@@ -5,7 +5,6 @@ import {
   TouchableOpacity,
   StyleSheet,
   Alert,
-  Switch,
   ScrollView,
   ActivityIndicator,
   TextInput,
@@ -17,6 +16,8 @@ import { initOutbox, writeToOutbox, getUnsyncedCount } from "@/lib/outbox";
 import {
   start as startConnectivity,
   getCurrentTier,
+  getSimulatedTier,
+  setSimulatedTier,
   subscribe,
   ConnectivityTier,
 } from "@/lib/connectivity-manager";
@@ -32,12 +33,18 @@ import {
   setSatelliteMode,
   getLastDelivery,
   subscribeDelivery,
+  subscribeSyncStatus,
+  setDemoFailureMode,
+  getDemoFailureMode,
+  getLastSyncStatus,
   DeliveryInfo,
+  DemoFailureMode,
+  SyncStatus,
 } from "@/lib/sync-worker";
 import { useTheme, statusColors, hazardColors } from "@/lib/tokens";
 import { chrome, radius, spacing } from "@/lib/design-system";
 
-type TransportMode = "direct" | "queued" | "relay" | "offline";
+type TransportMode = "direct" | "queued" | "offline";
 type ConfirmationState =
   | {
       kind: "SAFE" | "DANGER";
@@ -50,6 +57,55 @@ const SEVERITIES: { key: Severity; label: string }[] = [
   { key: "medium", label: "Medium" },
   { key: "high", label: "High" },
   { key: "critical", label: "Critical" },
+];
+
+const NETWORK_PRESETS: {
+  key: "auto" | ConnectivityTier;
+  label: string;
+  description: string;
+}[] = [
+  {
+    key: "auto",
+    label: "Automatic",
+    description: "Follow this phone's current connection.",
+  },
+  {
+    key: "direct",
+    label: "Connected",
+    description: "Treat the device as fully connected.",
+  },
+  {
+    key: "degraded",
+    label: "Unstable",
+    description: "Hold sending while the connection is weak.",
+  },
+  {
+    key: "offline",
+    label: "Offline",
+    description: "Keep updates saved on this device.",
+  },
+];
+
+const FAILURE_PRESETS: {
+  key: DemoFailureMode;
+  label: string;
+  description: string;
+}[] = [
+  {
+    key: "none",
+    label: "Normal",
+    description: "Send updates as usual.",
+  },
+  {
+    key: "server_error",
+    label: "Save Only",
+    description: "Keep updates on this device after each retry.",
+  },
+  {
+    key: "timeout",
+    label: "Slow Response",
+    description: "Simulate a slow send that does not complete.",
+  },
 ];
 
 function getNetworkLabel(tier: ConnectivityTier): {
@@ -86,7 +142,6 @@ function getNetworkLabel(tier: ConnectivityTier): {
 
 function getTransportMode(
   tier: ConnectivityTier,
-  relayMode: boolean,
   unsyncedCount: number,
 ): {
   mode: TransportMode;
@@ -94,15 +149,6 @@ function getTransportMode(
   detail: string;
   accent: string;
 } {
-  if (relayMode) {
-    return {
-      mode: "relay",
-      label: "Delay Relay",
-      detail: "Store-and-forward relay is active.",
-      accent: hazardColors.storm,
-    };
-  }
-
   if (tier === "direct" && unsyncedCount === 0) {
     return {
       mode: "direct",
@@ -144,7 +190,14 @@ export default function EmergencyScreen() {
   const [lastDelivery, setLastDelivery] = useState<DeliveryInfo | null>(
     getLastDelivery(),
   );
-  const [relayMode, setRelayModeState] = useState(false);
+  const [simulatedTier, setSimulatedTierState] = useState<ConnectivityTier | null>(
+    getSimulatedTier(),
+  );
+  const [demoFailureMode, setDemoFailureModeState] =
+    useState<DemoFailureMode>(getDemoFailureMode());
+  const [syncStatus, setSyncStatus] = useState<SyncStatus | null>(
+    getLastSyncStatus(),
+  );
   const [sendingKind, setSendingKind] = useState<"SAFE" | "DANGER" | null>(null);
   const [confirmation, setConfirmation] = useState<ConfirmationState>(null);
   const [triageOpen, setTriageOpen] = useState(false);
@@ -169,6 +222,7 @@ export default function EmergencyScreen() {
     initOutbox().then(() => {
       startConnectivity();
       startSyncWorker();
+      setSatelliteMode(false);
       refreshCount();
     });
 
@@ -181,12 +235,16 @@ export default function EmergencyScreen() {
       setLastDelivery(info);
       refreshCount();
     });
+    const unsubSyncStatus = subscribeSyncStatus((info) => {
+      setSyncStatus(info);
+    });
 
     const countInterval = setInterval(refreshCount, 2000);
 
     return () => {
       unsubTier();
       unsubDelivery();
+      unsubSyncStatus();
       clearInterval(countInterval);
       if (confirmationTimerRef.current) {
         clearTimeout(confirmationTimerRef.current);
@@ -263,13 +321,18 @@ export default function EmergencyScreen() {
     ],
   );
 
-  const toggleRelayMode = useCallback((value: boolean) => {
-    setRelayModeState(value);
-    setSatelliteMode(value);
+  const handleNetworkPreset = useCallback((value: ConnectivityTier | null) => {
+    setSimulatedTierState(value);
+    setSimulatedTier(value);
+  }, []);
+
+  const handleFailureMode = useCallback((value: DemoFailureMode) => {
+    setDemoFailureModeState(value);
+    setDemoFailureMode(value);
   }, []);
 
   const network = getNetworkLabel(connTier);
-  const transport = getTransportMode(connTier, relayMode, unsyncedCount);
+  const transport = getTransportMode(connTier, unsyncedCount);
   const transportStages = [
     { label: "Device", active: true, accent: theme.primary },
     {
@@ -277,11 +340,23 @@ export default function EmergencyScreen() {
       active: unsyncedCount > 0 || transport.mode === "queued",
       accent: hazardColors.flood,
     },
-    { label: "Relay", active: transport.mode === "relay", accent: hazardColors.storm },
+    {
+      label: "Relay",
+      active: unsyncedCount > 0 && connTier !== "direct",
+      accent: hazardColors.storm,
+    },
     { label: "Network", active: connTier === "direct", accent: statusColors.SAFE },
   ];
   const confirmationAccent =
     confirmation?.kind === "DANGER" ? statusColors.DANGER : statusColors.SAFE;
+  const syncStatusAccent =
+    syncStatus?.state === "failed"
+      ? statusColors.DANGER
+      : syncStatus?.state === "delivered"
+        ? statusColors.SAFE
+        : syncStatus?.state === "blocked"
+          ? hazardColors.storm
+          : theme.primary;
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]}>
@@ -697,33 +772,25 @@ export default function EmergencyScreen() {
 
         <View style={styles.sectionBlock}>
           <Text style={[styles.sectionEyebrow, { color: theme.textDisabled }]}>
-            Demo Controls
+            Device Transfer
           </Text>
 
-            <View
-              style={[
-                styles.demoCard,
-                {
-                  backgroundColor: "rgba(255,255,255,0.02)",
-                  borderColor: theme.borderSubtle,
-                },
-              ]}
+          <View
+            style={[
+              styles.demoCard,
+              {
+                backgroundColor: "rgba(255,255,255,0.02)",
+                borderColor: theme.borderSubtle,
+              },
+            ]}
           >
-            <View style={styles.demoHeader}>
-              <View>
-                <Text style={[styles.demoTitle, { color: theme.textPrimary }]}>
-                  Delay-Tolerant Relay
-                </Text>
-                <Text style={[styles.demoBody, { color: theme.textMuted }]}>
-                  Simulate store-and-forward delivery under stressed network conditions.
-                </Text>
-              </View>
-              <Switch
-                value={relayMode}
-                onValueChange={toggleRelayMode}
-                trackColor={{ false: theme.surfaceHigh, true: hazardColors.storm }}
-                thumbColor="#fff"
-              />
+            <View style={styles.demoHeaderCopy}>
+              <Text style={[styles.demoTitle, { color: theme.textPrimary }]}>
+                Share updates nearby when service is limited.
+              </Text>
+              <Text style={[styles.demoBody, { color: theme.textMuted }]}>
+                Use one phone to show a code and another to pick it up.
+              </Text>
             </View>
 
             <View style={styles.demoButtons}>
@@ -737,11 +804,16 @@ export default function EmergencyScreen() {
                 ]}
                 onPress={() => router.push("/mesh/send")}
               >
+                <Ionicons
+                  name="qr-code-outline"
+                  size={18}
+                  color={theme.textPrimary}
+                />
                 <Text style={[styles.demoButtonTitle, { color: theme.textPrimary }]}>
-                  Field Relay Broadcast
+                  Send
                 </Text>
                 <Text style={[styles.demoButtonBody, { color: theme.textFaint }]}>
-                  Generate a handoff packet for nearby devices during outage scenarios.
+                  Show a code so another phone can take your update.
                 </Text>
               </TouchableOpacity>
 
@@ -755,28 +827,178 @@ export default function EmergencyScreen() {
                 ]}
                 onPress={() => router.push("/mesh/receive")}
               >
+                <Ionicons
+                  name="scan-outline"
+                  size={18}
+                  color={theme.textPrimary}
+                />
                 <Text style={[styles.demoButtonTitle, { color: theme.textPrimary }]}>
-                  Relay Intake Station
+                  Scan
                 </Text>
                 <Text style={[styles.demoButtonBody, { color: theme.textFaint }]}>
-                  Demonstrate a second node accepting and forwarding queued updates.
+                  Scan a code from another phone and save the update.
                 </Text>
               </TouchableOpacity>
             </View>
+          </View>
+        </View>
 
-              <TouchableOpacity
-                style={[
-                  styles.flushButton,
-                  {
-                    backgroundColor: "rgba(106,178,255,0.08)",
-                    borderColor: theme.borderSubtle,
-                  },
-                ]}
+        <View style={styles.sectionBlock}>
+          <Text style={[styles.sectionEyebrow, { color: theme.textDisabled }]}>
+            Demo Controls
+          </Text>
+
+          <View
+            style={[
+              styles.demoCard,
+              {
+                backgroundColor: "rgba(255,255,255,0.02)",
+                borderColor: theme.borderSubtle,
+                opacity: 0.3,
+              },
+            ]}
+          >
+            <View style={styles.demoHeaderCopy}>
+              <Text style={[styles.demoTitle, { color: theme.textPrimary }]}>
+                Demo Controls
+              </Text>
+              <Text style={[styles.demoBody, { color: theme.textMuted }]}>
+                Adjust connection and delivery behavior for testing.
+              </Text>
+            </View>
+
+            <View style={styles.demoGroup}>
+              <Text style={[styles.demoLabel, { color: theme.textDisabled }]}>
+                Connection
+              </Text>
+              <View style={styles.presetGrid}>
+                {NETWORK_PRESETS.map((preset) => {
+                  const active =
+                    (preset.key === "auto" && simulatedTier === null) ||
+                    preset.key === simulatedTier;
+                  return (
+                    <TouchableOpacity
+                      key={preset.key}
+                      style={[
+                        styles.presetButton,
+                        {
+                          backgroundColor: active
+                            ? theme.primarySubtle
+                            : theme.surfaceHigh,
+                          borderColor: active ? theme.primary : theme.borderSubtle,
+                        },
+                      ]}
+                      onPress={() =>
+                        handleNetworkPreset(
+                          preset.key === "auto" ? null : preset.key,
+                        )
+                      }
+                      activeOpacity={0.82}
+                    >
+                      <Text
+                        style={[
+                          styles.presetTitle,
+                          { color: active ? theme.textPrimary : theme.textSecondary },
+                        ]}
+                      >
+                        {preset.label}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.presetBody,
+                          { color: active ? theme.textMuted : theme.textFaint },
+                        ]}
+                      >
+                        {preset.description}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+
+            <View style={styles.demoGroup}>
+              <Text style={[styles.demoLabel, { color: theme.textDisabled }]}>
+                Delivery
+              </Text>
+              <View style={styles.presetGrid}>
+                {FAILURE_PRESETS.map((preset) => {
+                  const active = preset.key === demoFailureMode;
+                  return (
+                    <TouchableOpacity
+                      key={preset.key}
+                      style={[
+                        styles.presetButton,
+                        {
+                          backgroundColor: active
+                            ? "rgba(249,115,22,0.12)"
+                            : theme.surfaceHigh,
+                          borderColor: active
+                            ? hazardColors.storm
+                            : theme.borderSubtle,
+                        },
+                      ]}
+                      onPress={() => handleFailureMode(preset.key)}
+                      activeOpacity={0.82}
+                    >
+                      <Text
+                        style={[
+                          styles.presetTitle,
+                          { color: active ? theme.textPrimary : theme.textSecondary },
+                        ]}
+                      >
+                        {preset.label}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.presetBody,
+                          { color: active ? theme.textMuted : theme.textFaint },
+                        ]}
+                      >
+                        {preset.description}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+
+            <View
+              style={[
+                styles.syncStatusCard,
+                {
+                  backgroundColor: `${syncStatusAccent}14`,
+                  borderColor: `${syncStatusAccent}44`,
+                },
+              ]}
+            >
+              <View style={styles.syncStatusHeader}>
+                <Text style={[styles.syncStatusTitle, { color: syncStatusAccent }]}>
+                  {syncStatus?.title ?? "Ready"}
+                </Text>
+                <Text style={[styles.syncStatusMeta, { color: theme.textDisabled }]}>
+                  {simulatedTier ? `Set to ${simulatedTier}` : "Live network"}
+                </Text>
+              </View>
+              <Text style={[styles.syncStatusBody, { color: theme.textMuted }]}>
+                {syncStatus?.detail ??
+                  "Send an update or retry saved items to check behavior."}
+              </Text>
+            </View>
+
+            <TouchableOpacity
+              style={[
+                styles.flushButton,
+                {
+                  backgroundColor: "rgba(106,178,255,0.08)",
+                  borderColor: theme.borderSubtle,
+                },
+              ]}
               onPress={() => void flushOutbox()}
             >
               <Ionicons name="refresh" size={15} color={theme.primary} />
               <Text style={[styles.flushButtonText, { color: theme.primary }]}>
-                Retry Outbox Now
+                Retry Saved Items
               </Text>
             </TouchableOpacity>
           </View>
@@ -1167,13 +1389,9 @@ const styles = StyleSheet.create({
     borderWidth: chrome.cardBorderWidth,
     padding: spacing.sm,
     gap: spacing.sm,
-    opacity: 0.3,
   },
-  demoHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.md,
+  demoHeaderCopy: {
+    gap: 4,
   },
   demoTitle: {
     fontSize: 12,
@@ -1184,7 +1402,34 @@ const styles = StyleSheet.create({
   demoBody: {
     fontSize: 11,
     lineHeight: 14,
-    maxWidth: 220,
+  },
+  demoGroup: {
+    gap: spacing.xs,
+  },
+  demoLabel: {
+    fontSize: 9,
+    lineHeight: 11,
+    fontWeight: "800",
+    letterSpacing: 0.7,
+    textTransform: "uppercase",
+  },
+  presetGrid: {
+    gap: spacing.xs,
+  },
+  presetButton: {
+    borderRadius: radius.md,
+    borderWidth: chrome.cardBorderWidth,
+    padding: spacing.sm,
+    gap: 3,
+  },
+  presetTitle: {
+    fontSize: 11,
+    lineHeight: 13,
+    fontWeight: "700",
+  },
+  presetBody: {
+    fontSize: 10,
+    lineHeight: 14,
   },
   demoButtons: {
     flexDirection: "row",
@@ -1204,6 +1449,34 @@ const styles = StyleSheet.create({
   demoButtonBody: {
     fontSize: 10,
     lineHeight: 13,
+  },
+  syncStatusCard: {
+    borderRadius: radius.md,
+    borderWidth: 1,
+    padding: spacing.sm,
+    gap: 4,
+  },
+  syncStatusHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+  },
+  syncStatusTitle: {
+    flex: 1,
+    fontSize: 11,
+    lineHeight: 14,
+    fontWeight: "800",
+  },
+  syncStatusMeta: {
+    fontSize: 9,
+    lineHeight: 11,
+    fontWeight: "700",
+    textTransform: "uppercase",
+  },
+  syncStatusBody: {
+    fontSize: 10,
+    lineHeight: 14,
   },
   flushButton: {
     flexDirection: "row",

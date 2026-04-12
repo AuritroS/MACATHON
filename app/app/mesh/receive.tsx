@@ -8,35 +8,21 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { supabase } from '@/lib/supabase';
 import { getDeviceId } from '@/lib/outbox';
+import { chrome, radius, spacing } from '@/lib/design-system';
+import { useTheme } from '@/lib/tokens';
 
 export default function MeshReceiveScreen() {
+  const theme = useTheme();
   const [permission, requestPermission] = useCameraPermissions();
   const [scanned, setScanned] = useState(false);
   const [processing, setProcessing] = useState(false);
 
   if (!permission) {
-    return <SafeAreaView style={styles.safe} />;
-  }
-
-  if (!permission.granted) {
-    return (
-      <SafeAreaView style={styles.safe}>
-        <View style={styles.permContainer}>
-          <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-            <Text style={styles.backText}>← Back</Text>
-          </TouchableOpacity>
-          <Text style={styles.permMessage}>
-            Camera access is required to scan QR codes.
-          </Text>
-          <TouchableOpacity style={styles.permButton} onPress={requestPermission}>
-            <Text style={styles.permButtonText}>Grant Camera Permission</Text>
-          </TouchableOpacity>
-        </View>
-      </SafeAreaView>
-    );
+    return <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]} />;
   }
 
   async function handleBarCodeScanned({ data }: { data: string }) {
@@ -64,93 +50,313 @@ export default function MeshReceiveScreen() {
       if (error) throw error;
 
       Alert.alert(
-        'Relayed',
-        `Status packet from ${relayedPacket.display_name ?? relayedPacket.user_id?.slice(0, 8)} delivered.\nStatus: ${relayedPacket.status}`,
-        [{ text: 'Done', onPress: () => router.back() }]
+        'Saved',
+        `Update from ${relayedPacket.display_name ?? relayedPacket.user_id?.slice(0, 8)} was received successfully.`,
+        [{ text: 'Done', onPress: () => router.back() }],
       );
     } catch {
       Alert.alert(
-        'Failed',
-        'Invalid QR code or network error.',
+        'Could Not Read Code',
+        'Try scanning again or move to a brighter area.',
         [
           {
-            text: 'Retry',
+            text: 'Try Again',
             onPress: () => {
               setScanned(false);
               setProcessing(false);
             },
           },
           { text: 'Back', onPress: () => router.back() },
-        ]
+        ],
       );
     } finally {
       setProcessing(false);
     }
   }
 
-  return (
-    <SafeAreaView style={styles.safe}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()}>
-          <Text style={styles.backText}>← Back</Text>
-        </TouchableOpacity>
-        <Text style={styles.title}>QR Mesh Receive</Text>
-        <Text style={styles.subtitle}>Scan a code from an offline device to relay it.</Text>
-      </View>
+  if (!permission.granted) {
+    return (
+      <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]}>
+        <View style={styles.screen}>
+          <TouchableOpacity
+            style={[
+              styles.backButton,
+              { backgroundColor: theme.surface, borderColor: theme.borderSubtle },
+            ]}
+            onPress={() => router.back()}
+            activeOpacity={0.82}
+          >
+            <Ionicons name="chevron-back" size={16} color={theme.textSecondary} />
+            <Text style={[styles.backText, { color: theme.textSecondary }]}>Back</Text>
+          </TouchableOpacity>
 
-      <View style={styles.cameraWrapper}>
-        <CameraView
-          style={styles.camera}
-          facing="back"
-          onBarcodeScanned={scanned ? undefined : handleBarCodeScanned}
-          barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-        />
-        {scanned && (
-          <View style={styles.overlay}>
-            <Text style={styles.overlayText}>
-              {processing ? 'Relaying…' : 'Relayed!'}
+          <View
+            style={[
+              styles.permissionCard,
+              { backgroundColor: theme.surface, borderColor: theme.borderSubtle },
+            ]}
+          >
+            <View
+              style={[
+                styles.permissionIcon,
+                { backgroundColor: theme.primarySubtle, borderColor: theme.borderSubtle },
+              ]}
+            >
+              <Ionicons name="scan-outline" size={22} color={theme.primary} />
+            </View>
+            <Text style={[styles.eyebrow, { color: theme.textDisabled }]}>
+              Device Transfer
+            </Text>
+            <Text style={[styles.title, { color: theme.textPrimary }]}>Scan</Text>
+            <Text style={[styles.permissionText, { color: theme.textMuted }]}>
+              Camera access is needed to scan a transfer code from another phone.
+            </Text>
+            <TouchableOpacity
+              style={[styles.primaryButton, { backgroundColor: theme.primary }]}
+              onPress={requestPermission}
+              activeOpacity={0.84}
+            >
+              <Text style={styles.primaryButtonText}>Allow Camera Access</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]}>
+      <View style={styles.screen}>
+        <TouchableOpacity
+          style={[
+            styles.backButton,
+            { backgroundColor: theme.surface, borderColor: theme.borderSubtle },
+          ]}
+          onPress={() => router.back()}
+          activeOpacity={0.82}
+        >
+          <Ionicons name="chevron-back" size={16} color={theme.textSecondary} />
+          <Text style={[styles.backText, { color: theme.textSecondary }]}>Back</Text>
+        </TouchableOpacity>
+
+        <View style={styles.header}>
+          <Text style={[styles.eyebrow, { color: theme.textDisabled }]}>
+            Device Transfer
+          </Text>
+          <Text style={[styles.title, { color: theme.textPrimary }]}>Scan</Text>
+          <Text style={[styles.subtitle, { color: theme.textMuted }]}>
+            Point your camera at the code shown on another phone.
+          </Text>
+        </View>
+
+        <View
+          style={[
+            styles.cameraShell,
+            { backgroundColor: theme.surface, borderColor: theme.borderSubtle },
+          ]}
+        >
+          <View style={styles.cameraFrame}>
+            <CameraView
+              style={styles.camera}
+              facing="back"
+              onBarcodeScanned={scanned ? undefined : handleBarCodeScanned}
+              barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+            />
+            <View
+              pointerEvents="none"
+              style={[
+                styles.scanGuide,
+                { borderColor: 'rgba(255,255,255,0.82)' },
+              ]}
+            />
+            {scanned ? (
+              <View style={styles.overlay}>
+                <View
+                  style={[
+                    styles.overlayCard,
+                    { backgroundColor: 'rgba(7,9,13,0.88)', borderColor: theme.borderSubtle },
+                  ]}
+                >
+                  <Ionicons
+                    name={processing ? 'sync-outline' : 'checkmark-circle-outline'}
+                    size={22}
+                    color="#ffffff"
+                  />
+                  <Text style={styles.overlayTitle}>
+                    {processing ? 'Saving update' : 'Saved'}
+                  </Text>
+                </View>
+              </View>
+            ) : null}
+          </View>
+
+          <View
+            style={[
+              styles.tipCard,
+              { backgroundColor: theme.surfaceHigh, borderColor: theme.borderSubtle },
+            ]}
+          >
+            <Text style={[styles.tipTitle, { color: theme.textPrimary }]}>
+              Best results
+            </Text>
+            <Text style={[styles.tipBody, { color: theme.textMuted }]}>
+              Keep the code inside the frame and wait a moment after the scan begins.
             </Text>
           </View>
-        )}
+        </View>
       </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#0f172a' },
-  header: { paddingHorizontal: 24, paddingTop: 16, paddingBottom: 16 },
-  backBtn: { marginBottom: 20 },
-  backText: { color: '#60a5fa', fontSize: 16, marginBottom: 12 },
-  title: { color: '#f8fafc', fontSize: 22, fontWeight: '700', marginBottom: 6 },
-  subtitle: { color: '#94a3b8', fontSize: 14 },
-  cameraWrapper: {
+  safe: {
     flex: 1,
-    margin: 20,
-    borderRadius: 20,
-    overflow: 'hidden',
   },
-  camera: { flex: 1 },
+  screen: {
+    flex: 1,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.lg,
+    gap: spacing.lg,
+  },
+  backButton: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderRadius: radius.md,
+    borderWidth: chrome.cardBorderWidth,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 7,
+  },
+  backText: {
+    fontSize: 11,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+  },
+  header: {
+    gap: 3,
+  },
+  eyebrow: {
+    fontSize: 10,
+    lineHeight: 12,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+    letterSpacing: 0.7,
+  },
+  title: {
+    fontSize: 24,
+    lineHeight: 28,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+  },
+  subtitle: {
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  cameraShell: {
+    flex: 1,
+    borderRadius: radius.lg,
+    borderWidth: chrome.cardBorderWidth,
+    padding: spacing.md,
+    gap: spacing.sm,
+    ...chrome.ambientShadow,
+  },
+  cameraFrame: {
+    flex: 1,
+    borderRadius: radius.md,
+    overflow: 'hidden',
+    minHeight: 360,
+  },
+  camera: {
+    flex: 1,
+  },
+  scanGuide: {
+    position: 'absolute',
+    top: '50%',
+    left: '50%',
+    width: 220,
+    height: 220,
+    marginLeft: -110,
+    marginTop: -110,
+    borderRadius: radius.lg,
+    borderWidth: 2,
+  },
   overlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(15,23,42,0.85)',
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: 'rgba(7,9,13,0.45)',
   },
-  overlayText: { color: '#f8fafc', fontSize: 26, fontWeight: '700' },
-  permContainer: { flex: 1, padding: 24, alignItems: 'center', justifyContent: 'center' },
-  permMessage: {
-    color: '#94a3b8',
-    fontSize: 16,
+  overlayCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    borderRadius: radius.md,
+    borderWidth: chrome.cardBorderWidth,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  overlayTitle: {
+    color: '#ffffff',
+    fontSize: 14,
+    lineHeight: 17,
+    fontWeight: '800',
+  },
+  tipCard: {
+    borderRadius: radius.md,
+    borderWidth: chrome.cardBorderWidth,
+    padding: spacing.sm,
+    gap: 4,
+  },
+  tipTitle: {
+    fontSize: 12,
+    lineHeight: 15,
+    fontWeight: '700',
+  },
+  tipBody: {
+    fontSize: 11,
+    lineHeight: 15,
+  },
+  permissionCard: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.lg,
+    borderWidth: chrome.cardBorderWidth,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.xl,
+    gap: spacing.sm,
+    ...chrome.ambientShadow,
+  },
+  permissionIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.md,
+    borderWidth: chrome.cardBorderWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.xs,
+  },
+  permissionText: {
+    fontSize: 12,
+    lineHeight: 18,
     textAlign: 'center',
-    marginBottom: 28,
-    lineHeight: 24,
+    marginBottom: spacing.sm,
   },
-  permButton: {
-    backgroundColor: '#3b82f6',
-    borderRadius: 14,
-    paddingVertical: 14,
-    paddingHorizontal: 28,
+  primaryButton: {
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
   },
-  permButtonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  primaryButtonText: {
+    color: '#ffffff',
+    fontSize: 12,
+    lineHeight: 14,
+    fontWeight: '800',
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+  },
 });
