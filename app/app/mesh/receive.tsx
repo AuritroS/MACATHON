@@ -12,7 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { supabase } from '@/lib/supabase';
 import { getDeviceId } from '@/lib/outbox';
-import { chrome, radius, spacing } from '@/lib/design-system';
+import { chrome, radius, scaleFont, scaleSize, spacing } from '@/lib/design-system';
 import { useTheme } from '@/lib/tokens';
 
 export default function MeshReceiveScreen() {
@@ -86,7 +86,7 @@ export default function MeshReceiveScreen() {
             onPress={() => router.back()}
             activeOpacity={0.82}
           >
-            <Ionicons name="chevron-back" size={16} color={theme.textSecondary} />
+            <Ionicons name="chevron-back" size={scaleSize(16)} color={theme.textSecondary} />
             <Text style={[styles.backText, { color: theme.textSecondary }]}>Back</Text>
           </TouchableOpacity>
 
@@ -102,7 +102,7 @@ export default function MeshReceiveScreen() {
                 { backgroundColor: theme.primarySubtle, borderColor: theme.borderSubtle },
               ]}
             >
-              <Ionicons name="scan-outline" size={22} color={theme.primary} />
+              <Ionicons name="scan-outline" size={scaleSize(22)} color={theme.primary} />
             </View>
             <Text style={[styles.eyebrow, { color: theme.textDisabled }]}>
               Device Transfer
@@ -135,7 +135,7 @@ export default function MeshReceiveScreen() {
           onPress={() => router.back()}
           activeOpacity={0.82}
         >
-          <Ionicons name="chevron-back" size={16} color={theme.textSecondary} />
+          <Ionicons name="chevron-back" size={scaleSize(16)} color={theme.textSecondary} />
           <Text style={[styles.backText, { color: theme.textSecondary }]}>Back</Text>
         </TouchableOpacity>
 
@@ -179,7 +179,7 @@ export default function MeshReceiveScreen() {
                 >
                   <Ionicons
                     name={processing ? 'sync-outline' : 'checkmark-circle-outline'}
-                    size={22}
+                    size={scaleSize(22)}
                     color="#ffffff"
                   />
                   <Text style={styles.overlayTitle}>
@@ -224,37 +224,37 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: scaleSize(4),
     borderRadius: radius.md,
     borderWidth: chrome.cardBorderWidth,
     paddingHorizontal: spacing.sm,
-    paddingVertical: 7,
+    paddingVertical: scaleSize(7),
   },
   backText: {
-    fontSize: 11,
+    fontSize: scaleFont(11),
     fontWeight: '700',
     textTransform: 'uppercase',
-    letterSpacing: 0.6,
+    letterSpacing: scaleSize(0.6),
   },
   header: {
-    gap: 3,
+    gap: scaleSize(3),
   },
   eyebrow: {
-    fontSize: 10,
-    lineHeight: 12,
+    fontSize: scaleFont(10),
+    lineHeight: scaleFont(12),
     fontWeight: '800',
     textTransform: 'uppercase',
-    letterSpacing: 0.7,
+    letterSpacing: scaleSize(0.7),
   },
   title: {
-    fontSize: 24,
-    lineHeight: 28,
+    fontSize: scaleFont(24),
+    lineHeight: scaleFont(28),
     fontWeight: '800',
-    letterSpacing: -0.3,
+    letterSpacing: scaleSize(-0.3),
   },
   subtitle: {
-    fontSize: 12,
-    lineHeight: 17,
+    fontSize: scaleFont(12),
+    lineHeight: scaleFont(17),
   },
   cameraShell: {
     flex: 1,
@@ -268,7 +268,7 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: radius.md,
     overflow: 'hidden',
-    minHeight: 360,
+    minHeight: scaleSize(360),
   },
   camera: {
     flex: 1,
@@ -277,10 +277,10 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: '50%',
     left: '50%',
-    width: 220,
-    height: 220,
-    marginLeft: -110,
-    marginTop: -110,
+    width: scaleSize(220),
+    height: scaleSize(220),
+    marginLeft: scaleSize(-110),
+    marginTop: scaleSize(-110),
     borderRadius: radius.lg,
     borderWidth: 2,
   },
@@ -301,24 +301,24 @@ const styles = StyleSheet.create({
   },
   overlayTitle: {
     color: '#ffffff',
-    fontSize: 14,
-    lineHeight: 17,
+    fontSize: scaleFont(14),
+    lineHeight: scaleFont(17),
     fontWeight: '800',
   },
   tipCard: {
     borderRadius: radius.md,
     borderWidth: chrome.cardBorderWidth,
     padding: spacing.sm,
-    gap: 4,
+    gap: scaleSize(4),
   },
   tipTitle: {
-    fontSize: 12,
-    lineHeight: 15,
+    fontSize: scaleFont(12),
+    lineHeight: scaleFont(15),
     fontWeight: '700',
   },
   tipBody: {
-    fontSize: 11,
-    lineHeight: 15,
+    fontSize: scaleFont(11),
+    lineHeight: scaleFont(15),
   },
   permissionCard: {
     flex: 1,
@@ -332,8 +332,8 @@ const styles = StyleSheet.create({
     ...chrome.ambientShadow,
   },
   permissionIcon: {
-    width: 44,
-    height: 44,
+    width: scaleSize(44),
+    height: scaleSize(44),
     borderRadius: radius.md,
     borderWidth: chrome.cardBorderWidth,
     alignItems: 'center',
@@ -341,8 +341,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
   },
   permissionText: {
-    fontSize: 12,
-    lineHeight: 18,
+    fontSize: scaleFont(12),
+    lineHeight: scaleFont(18),
     textAlign: 'center',
     marginBottom: spacing.sm,
   },
@@ -353,10 +353,10 @@ const styles = StyleSheet.create({
   },
   primaryButtonText: {
     color: '#ffffff',
-    fontSize: 12,
-    lineHeight: 14,
+    fontSize: scaleFont(12),
+    lineHeight: scaleFont(14),
     fontWeight: '800',
-    letterSpacing: 0.8,
+    letterSpacing: scaleSize(0.8),
     textTransform: 'uppercase',
   },
 });

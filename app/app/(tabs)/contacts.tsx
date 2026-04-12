@@ -27,7 +27,7 @@ import {
 } from "@/lib/contacts-store";
 import { timeSince } from "@/lib/hazardPresentation";
 import { useTheme, statusColors } from "@/lib/tokens";
-import { chrome, radius, spacing } from "@/lib/design-system";
+import { chrome, radius, scaleFont, scaleSize, spacing } from "@/lib/design-system";
 
 function errorMessage(error: unknown, fallback: string): string {
   if (!error || typeof error !== "object") return fallback;
@@ -160,7 +160,7 @@ function ContactCard({
           onPress={() => onRemove(contact.contact_id)}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
         >
-          <Ionicons name="close" size={16} color={theme.textDisabled} />
+          <Ionicons name="close" size={scaleSize(16)} color={theme.textDisabled} />
         </TouchableOpacity>
       </View>
 
@@ -210,7 +210,7 @@ function ContactCard({
           }}
         >
           <View style={styles.detailLabelRow}>
-            <Ionicons name="map-outline" size={10} color={theme.textDisabled} />
+            <Ionicons name="map-outline" size={scaleSize(10)} color={theme.textDisabled} />
             <Text style={[styles.detailLabel, { color: theme.textDisabled }]}>
               Location
             </Text>
@@ -245,7 +245,7 @@ function ContactCard({
           <View style={styles.detailLabelRow}>
             <Ionicons
               name="call-outline"
-              size={10}
+              size={scaleSize(10)}
               color={theme.textDisabled}
             />
             <Text style={[styles.detailLabel, { color: theme.textDisabled }]}>
@@ -462,7 +462,7 @@ export default function ContactsTabScreen() {
               ]}
             >
               <View style={styles.searchInputRow}>
-                <Ionicons name="search" size={16} color={theme.textDisabled} />
+                <Ionicons name="search" size={scaleSize(16)} color={theme.textDisabled} />
                 <TextInput
                   style={[styles.searchInput, { color: theme.textSecondary }]}
                   value={searchQuery}
@@ -574,7 +574,7 @@ export default function ContactsTabScreen() {
             >
               <Ionicons
                 name="people-outline"
-                size={28}
+                size={scaleSize(28)}
                 color={theme.textDisabled}
               />
               <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>
@@ -596,7 +596,7 @@ const styles = StyleSheet.create({
   listContent: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
-    paddingBottom: 96,
+    paddingBottom: scaleSize(96),
     gap: spacing.sm,
   },
   headerWrap: {
@@ -604,16 +604,16 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   title: {
-    fontSize: 15,
-    lineHeight: 15,
+    fontSize: scaleFont(15),
+    lineHeight: scaleFont(15),
     fontWeight: "800",
-    letterSpacing: 0.8,
+    letterSpacing: scaleSize(0.8),
     textTransform: "uppercase",
   },
   subtitle: {
-    fontSize: 12,
-    lineHeight: 16,
-    marginTop: -2,
+    fontSize: scaleFont(12),
+    lineHeight: scaleFont(16),
+    marginTop: scaleSize(-2),
   },
   searchShell: {
     borderRadius: radius.md,
@@ -627,24 +627,24 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing.xs,
     paddingHorizontal: spacing.sm,
-    paddingVertical: 6,
+    paddingVertical: scaleSize(6),
   },
   searchInput: {
     flex: 1,
-    fontSize: 13,
+    fontSize: scaleFont(13),
     fontWeight: "500",
   },
   searchBtn: {
     borderRadius: radius.md,
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 9,
+    paddingVertical: scaleSize(9),
   },
   searchBtnText: {
     color: "#fff",
-    fontSize: 11,
+    fontSize: scaleFont(11),
     fontWeight: "800",
-    letterSpacing: 0.5,
+    letterSpacing: scaleSize(0.5),
     textTransform: "uppercase",
   },
   resultsCard: {
@@ -661,63 +661,63 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
   },
   sectionDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+    width: scaleSize(6),
+    height: scaleSize(6),
+    borderRadius: scaleSize(3),
   },
   sectionLabel: {
     flex: 1,
-    fontSize: 10,
-    lineHeight: 12,
+    fontSize: scaleFont(10),
+    lineHeight: scaleFont(12),
     fontWeight: "800",
-    letterSpacing: 0.8,
+    letterSpacing: scaleSize(0.8),
     textTransform: "uppercase",
   },
   sectionCount: {
-    fontSize: 10,
-    lineHeight: 12,
+    fontSize: scaleFont(10),
+    lineHeight: scaleFont(12),
     fontWeight: "800",
-    letterSpacing: 0.8,
+    letterSpacing: scaleSize(0.8),
     textTransform: "uppercase",
   },
   resultRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
-    paddingVertical: 6,
+    paddingVertical: scaleSize(6),
   },
   resultAvatar: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: scaleSize(32),
+    height: scaleSize(32),
+    borderRadius: scaleSize(16),
     alignItems: "center",
     justifyContent: "center",
   },
   resultAvatarText: {
-    fontSize: 12,
+    fontSize: scaleFont(12),
     fontWeight: "700",
   },
   resultInfo: {
     flex: 1,
   },
   resultName: {
-    fontSize: 13,
+    fontSize: scaleFont(13),
     fontWeight: "700",
   },
   resultSub: {
-    fontSize: 10,
-    marginTop: 2,
+    fontSize: scaleFont(10),
+    marginTop: scaleSize(2),
   },
   addBtn: {
     borderRadius: radius.md,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: scaleSize(12),
+    paddingVertical: scaleSize(8),
   },
   addBtnText: {
     color: "#fff",
-    fontSize: 11,
+    fontSize: scaleFont(11),
     fontWeight: "800",
-    letterSpacing: 0.5,
+    letterSpacing: scaleSize(0.5),
     textTransform: "uppercase",
   },
   loader: {
@@ -732,13 +732,13 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   emptyTitle: {
-    fontSize: 13,
-    lineHeight: 15,
+    fontSize: scaleFont(13),
+    lineHeight: scaleFont(15),
     fontWeight: "700",
   },
   emptyText: {
-    fontSize: 11,
-    lineHeight: 15,
+    fontSize: scaleFont(11),
+    lineHeight: scaleFont(15),
     textAlign: "center",
   },
   contactCard: {
@@ -761,62 +761,62 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   avatar: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: scaleSize(34),
+    height: scaleSize(34),
+    borderRadius: scaleSize(17),
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
   avatarText: {
-    fontSize: 13,
+    fontSize: scaleFont(13),
     fontWeight: "800",
   },
   identityText: {
     flex: 1,
-    gap: 2,
+    gap: scaleSize(2),
   },
   contactName: {
-    fontSize: 13,
+    fontSize: scaleFont(13),
     fontWeight: "700",
   },
   contactSub: {
-    fontSize: 11,
+    fontSize: scaleFont(11),
     fontWeight: "500",
   },
   statusPill: {
     flexDirection: "row",
     alignItems: "center",
     alignSelf: "flex-start",
-    gap: 4,
-    paddingHorizontal: 5,
-    paddingVertical: 3,
+    gap: scaleSize(4),
+    paddingHorizontal: scaleSize(5),
+    paddingVertical: scaleSize(3),
     borderRadius: radius.pill,
     borderWidth: 1,
   },
   statusDot: {
-    width: 4,
-    height: 4,
-    borderRadius: 4,
+    width: scaleSize(4),
+    height: scaleSize(4),
+    borderRadius: scaleSize(4),
   },
   detailLabelRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 3,
-    marginBottom: 2,
+    gap: scaleSize(3),
+    marginBottom: scaleSize(2),
   },
   statusText: {
-    fontSize: 10,
+    fontSize: scaleFont(10),
     fontWeight: "800",
-    letterSpacing: 0.5,
+    letterSpacing: scaleSize(0.5),
   },
   statusTime: {
-    fontSize: 10,
+    fontSize: scaleFont(10),
     fontWeight: "600",
   },
   contactNote: {
-    fontSize: 10,
-    lineHeight: 16,
+    fontSize: scaleFont(10),
+    lineHeight: scaleFont(16),
   },
   detailGrid: {
     flexDirection: "row",
@@ -827,24 +827,24 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     borderWidth: chrome.cardBorderWidth,
     paddingHorizontal: spacing.sm,
-    paddingVertical: 5,
-    gap: 2,
+    paddingVertical: scaleSize(5),
+    gap: scaleSize(2),
   },
   detailLabel: {
-    fontSize: 9,
+    fontSize: scaleFont(9),
     fontWeight: "800",
     textTransform: "uppercase",
-    letterSpacing: 0.6,
+    letterSpacing: scaleSize(0.6),
   },
   detailValue: {
-    fontSize: 11,
+    fontSize: scaleFont(11),
     fontWeight: "600",
   },
   metaStack: {
-    gap: 3,
+    gap: scaleSize(3),
   },
   metaLine: {
-    fontSize: 9,
-    lineHeight: 12,
+    fontSize: scaleFont(9),
+    lineHeight: scaleFont(12),
   },
 });

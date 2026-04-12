@@ -42,7 +42,7 @@ import {
   SyncStatus,
 } from "@/lib/sync-worker";
 import { useTheme, statusColors, hazardColors } from "@/lib/tokens";
-import { chrome, radius, spacing } from "@/lib/design-system";
+import { chrome, radius, scaleFont, scaleSize, spacing } from "@/lib/design-system";
 
 type TransportMode = "direct" | "queued" | "offline";
 type ConfirmationState = {
@@ -385,7 +385,7 @@ export default function EmergencyScreen() {
               },
             ]}
           >
-            <Ionicons name="person" size={16} color={theme.textSecondary} />
+            <Ionicons name="person" size={scaleSize(16)} color={theme.textSecondary} />
           </TouchableOpacity>
         </View>
 
@@ -408,7 +408,7 @@ export default function EmergencyScreen() {
                 },
               ]}
             >
-              <Ionicons name={network.icon} size={14} color={network.accent} />
+              <Ionicons name={network.icon} size={scaleSize(14)} color={network.accent} />
               <Text style={[styles.statusChipText, { color: network.accent }]}>
                 {network.label}
               </Text>
@@ -422,7 +422,7 @@ export default function EmergencyScreen() {
                 },
               ]}
             >
-              <Ionicons name="git-network" size={14} color={transport.accent} />
+              <Ionicons name="git-network" size={scaleSize(14)} color={transport.accent} />
               <Text
                 style={[styles.statusChipText, { color: transport.accent }]}
               >
@@ -542,7 +542,7 @@ export default function EmergencyScreen() {
             >
               <Ionicons
                 name="checkmark-circle"
-                size={16}
+                size={scaleSize(16)}
                 color={confirmationAccent}
               />
               <Text
@@ -568,7 +568,7 @@ export default function EmergencyScreen() {
                 <ActivityIndicator color="#fff" />
               ) : (
                 <>
-                  <Ionicons name="radio" size={18} color="#fff" />
+                  <Ionicons name="radio" size={scaleSize(18)} color="#fff" />
                   <Text style={styles.signalButtonEyebrow}>Emergency</Text>
                   <Text style={styles.signalButtonTitle}>Send SOS</Text>
                   <Text style={styles.signalButtonBody}>
@@ -592,7 +592,7 @@ export default function EmergencyScreen() {
                 <ActivityIndicator color="#fff" />
               ) : (
                 <>
-                  <Ionicons name="checkmark-circle" size={18} color="#fff" />
+                  <Ionicons name="checkmark-circle" size={scaleSize(18)} color="#fff" />
                   <Text style={styles.signalButtonEyebrow}>Recovery</Text>
                   <Text style={styles.signalButtonTitle}>Send Safe Update</Text>
                   <Text style={styles.signalButtonBody}>
@@ -630,7 +630,7 @@ export default function EmergencyScreen() {
               </View>
               <Ionicons
                 name={triageOpen ? "chevron-up" : "chevron-down"}
-                size={16}
+                size={scaleSize(16)}
                 color={theme.textDisabled}
               />
             </TouchableOpacity>
@@ -841,7 +841,7 @@ export default function EmergencyScreen() {
               >
                 <Ionicons
                   name="qr-code-outline"
-                  size={18}
+                  size={scaleSize(18)}
                   color={theme.textPrimary}
                 />
                 <Text
@@ -868,7 +868,7 @@ export default function EmergencyScreen() {
               >
                 <Ionicons
                   name="scan-outline"
-                  size={18}
+                  size={scaleSize(18)}
                   color={theme.textPrimary}
                 />
                 <Text
@@ -1053,7 +1053,7 @@ export default function EmergencyScreen() {
               ]}
               onPress={() => void flushOutbox()}
             >
-              <Ionicons name="refresh" size={15} color={theme.primary} />
+              <Ionicons name="refresh" size={scaleSize(15)} color={theme.primary} />
               <Text style={[styles.flushButtonText, { color: theme.primary }]}>
                 Retry Saved Items
               </Text>
@@ -1107,7 +1107,7 @@ function TriageToggleRow({
         </Text>
         <Ionicons
           name={value ? "checkmark-circle" : "ellipse-outline"}
-          size={18}
+          size={scaleSize(18)}
           color={value ? "#cbd5e1" : "#64748b"}
         />
       </View>
@@ -1122,7 +1122,7 @@ const styles = StyleSheet.create({
   container: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg,
-    paddingBottom: 96,
+    paddingBottom: scaleSize(96),
     gap: spacing.lg,
   },
   headerRow: {
@@ -1133,23 +1133,23 @@ const styles = StyleSheet.create({
   },
   headerText: {
     flex: 1,
-    gap: 3,
+    gap: scaleSize(3),
   },
   title: {
-    fontSize: 15,
-    lineHeight: 15,
+    fontSize: scaleFont(15),
+    lineHeight: scaleFont(15),
     fontWeight: "800",
-    letterSpacing: 0.8,
+    letterSpacing: scaleSize(0.8),
     textTransform: "uppercase",
   },
   subtitle: {
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: scaleFont(12),
+    lineHeight: scaleFont(16),
     paddingRight: spacing.md,
   },
   profileBtn: {
-    width: 35,
-    height: 35,
+    width: scaleSize(35),
+    height: scaleSize(35),
     borderRadius: radius.md,
     borderWidth: chrome.cardBorderWidth,
     alignItems: "center",
@@ -1170,26 +1170,26 @@ const styles = StyleSheet.create({
   statusChip: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: scaleSize(6),
     borderRadius: radius.pill,
     borderWidth: 1,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
+    paddingHorizontal: scaleSize(8),
+    paddingVertical: scaleSize(5),
   },
   statusChipText: {
-    fontSize: 10,
+    fontSize: scaleFont(10),
     fontWeight: "800",
-    letterSpacing: 0.5,
+    letterSpacing: scaleSize(0.5),
     textTransform: "uppercase",
   },
   heroTitle: {
-    fontSize: 11,
-    lineHeight: 13,
+    fontSize: scaleFont(11),
+    lineHeight: scaleFont(13),
     fontWeight: "700",
   },
   heroBody: {
-    fontSize: 11,
-    lineHeight: 15,
+    fontSize: scaleFont(11),
+    lineHeight: scaleFont(15),
   },
   metricGrid: {
     flexDirection: "row",
@@ -1200,69 +1200,69 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: chrome.cardBorderWidth,
     padding: spacing.sm,
-    gap: 2,
+    gap: scaleSize(2),
   },
   metricLabel: {
-    fontSize: 9,
-    lineHeight: 11,
+    fontSize: scaleFont(9),
+    lineHeight: scaleFont(11),
     fontWeight: "800",
-    letterSpacing: 0.6,
+    letterSpacing: scaleSize(0.6),
     textTransform: "uppercase",
   },
   metricValue: {
-    fontSize: 14,
-    lineHeight: 16,
+    fontSize: scaleFont(14),
+    lineHeight: scaleFont(16),
     fontWeight: "800",
   },
   metricMeta: {
-    fontSize: 10,
-    lineHeight: 13,
+    fontSize: scaleFont(10),
+    lineHeight: scaleFont(13),
   },
   transportStrip: {
     flexDirection: "row",
     alignItems: "center",
   },
   transportNode: {
-    minWidth: 54,
+    minWidth: scaleSize(54),
     borderRadius: radius.pill,
     borderWidth: 1,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
+    paddingHorizontal: scaleSize(8),
+    paddingVertical: scaleSize(6),
     alignItems: "center",
   },
   transportNodeText: {
-    fontSize: 9,
+    fontSize: scaleFont(9),
     fontWeight: "700",
   },
   transportLink: {
     flex: 1,
-    height: 2,
+    height: scaleSize(2),
     opacity: 0.65,
   },
   sectionBlock: {
     gap: spacing.sm,
   },
   sectionEyebrow: {
-    fontSize: 10,
-    lineHeight: 12,
+    fontSize: scaleFont(10),
+    lineHeight: scaleFont(12),
     fontWeight: "800",
-    letterSpacing: 0.7,
+    letterSpacing: scaleSize(0.7),
     textTransform: "uppercase",
   },
   confirmationCard: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: scaleSize(8),
     borderRadius: radius.md,
     borderWidth: 1,
     paddingHorizontal: spacing.sm,
-    paddingVertical: 7,
+    paddingVertical: scaleSize(7),
   },
   confirmationText: {
     flex: 1,
-    fontSize: 11,
+    fontSize: scaleFont(11),
     fontWeight: "700",
-    lineHeight: 14,
+    lineHeight: scaleFont(14),
   },
   signalRow: {
     flexDirection: "row",
@@ -1270,11 +1270,11 @@ const styles = StyleSheet.create({
   },
   signalButton: {
     flex: 1,
-    minHeight: 124,
+    minHeight: scaleSize(124),
     borderRadius: radius.lg,
     padding: spacing.md,
     justifyContent: "center",
-    gap: 2,
+    gap: scaleSize(2),
     ...chrome.ambientShadow,
   },
   signalButtonDanger: {
@@ -1285,22 +1285,22 @@ const styles = StyleSheet.create({
   },
   signalButtonEyebrow: {
     color: "rgba(255,255,255,0.78)",
-    fontSize: 9,
+    fontSize: scaleFont(9),
     fontWeight: "800",
-    letterSpacing: 0.8,
+    letterSpacing: scaleSize(0.8),
     textTransform: "uppercase",
   },
   signalButtonTitle: {
     color: "#fff",
-    fontSize: 17,
-    lineHeight: 20,
+    fontSize: scaleFont(17),
+    lineHeight: scaleFont(20),
     fontWeight: "800",
-    letterSpacing: -0.2,
+    letterSpacing: scaleSize(-0.2),
   },
   signalButtonBody: {
     color: "rgba(255,255,255,0.86)",
-    fontSize: 11,
-    lineHeight: 14,
+    fontSize: scaleFont(11),
+    lineHeight: scaleFont(14),
   },
   triageShell: {
     borderRadius: radius.md,
@@ -1316,15 +1316,15 @@ const styles = StyleSheet.create({
   },
   triageHeaderText: {
     flex: 1,
-    gap: 2,
+    gap: scaleSize(2),
   },
   triageTitle: {
-    fontSize: 12,
+    fontSize: scaleFont(12),
     fontWeight: "700",
   },
   triageSub: {
-    fontSize: 10,
-    lineHeight: 14,
+    fontSize: scaleFont(10),
+    lineHeight: scaleFont(14),
   },
   triageContent: {
     marginTop: spacing.sm,
@@ -1346,26 +1346,26 @@ const styles = StyleSheet.create({
   toggleRowText: {
     flex: 1,
     paddingRight: spacing.sm,
-    gap: 2,
+    gap: scaleSize(2),
   },
   rowTitle: {
     color: "#e2e8f0",
-    fontSize: 12,
+    fontSize: scaleFont(12),
     fontWeight: "700",
   },
   rowDescription: {
     color: "#94a3b8",
-    fontSize: 10,
-    lineHeight: 14,
+    fontSize: scaleFont(10),
+    lineHeight: scaleFont(14),
   },
   toggleRowState: {
-    minWidth: 48,
+    minWidth: scaleSize(48),
     alignItems: "flex-end",
-    gap: 2,
+    gap: scaleSize(2),
   },
   toggleValue: {
     color: "#94a3b8",
-    fontSize: 11,
+    fontSize: scaleFont(11),
     fontWeight: "700",
   },
   peopleRow: {
@@ -1379,7 +1379,7 @@ const styles = StyleSheet.create({
   peopleTextBlock: {
     flex: 1,
     paddingRight: spacing.sm,
-    gap: 2,
+    gap: scaleSize(2),
   },
   peopleCounter: {
     flexDirection: "row",
@@ -1387,21 +1387,21 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   peopleCounterButton: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: scaleSize(28),
+    height: scaleSize(28),
+    borderRadius: scaleSize(14),
     borderWidth: chrome.cardBorderWidth,
     alignItems: "center",
     justifyContent: "center",
   },
   peopleButton: {
-    fontSize: 16,
+    fontSize: scaleFont(16),
     fontWeight: "500",
   },
   peopleValue: {
-    minWidth: 20,
+    minWidth: scaleSize(20),
     textAlign: "center",
-    fontSize: 11,
+    fontSize: scaleFont(11),
     fontWeight: "800",
   },
   severityRow: {
@@ -1412,30 +1412,30 @@ const styles = StyleSheet.create({
   severityPill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: scaleSize(6),
     borderRadius: radius.md,
     borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: scaleSize(10),
+    paddingVertical: scaleSize(6),
   },
   severityText: {
-    fontSize: 11,
+    fontSize: scaleFont(11),
     fontWeight: "700",
-    marginRight: 5,
+    marginRight: scaleSize(5),
   },
   notesInput: {
-    minHeight: 92,
+    minHeight: scaleSize(92),
     borderRadius: radius.md,
     borderWidth: chrome.cardBorderWidth,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.sm,
-    fontSize: 11,
-    lineHeight: 18,
+    fontSize: scaleFont(11),
+    lineHeight: scaleFont(18),
   },
   notesHint: {
-    fontSize: 9,
+    fontSize: scaleFont(9),
     textAlign: "right",
-    marginTop: -4,
+    marginTop: scaleSize(-4),
   },
   demoCard: {
     borderRadius: radius.md,
@@ -1444,26 +1444,26 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   demoHeaderCopy: {
-    gap: 4,
+    gap: scaleSize(4),
   },
   demoTitle: {
-    fontSize: 12,
-    lineHeight: 14,
+    fontSize: scaleFont(12),
+    lineHeight: scaleFont(14),
     fontWeight: "700",
-    marginBottom: 2,
+    marginBottom: scaleSize(2),
   },
   demoBody: {
-    fontSize: 11,
-    lineHeight: 14,
+    fontSize: scaleFont(11),
+    lineHeight: scaleFont(14),
   },
   demoGroup: {
     gap: spacing.xs,
   },
   demoLabel: {
-    fontSize: 9,
-    lineHeight: 11,
+    fontSize: scaleFont(9),
+    lineHeight: scaleFont(11),
     fontWeight: "800",
-    letterSpacing: 0.7,
+    letterSpacing: scaleSize(0.7),
     textTransform: "uppercase",
   },
   presetGrid: {
@@ -1473,16 +1473,16 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: chrome.cardBorderWidth,
     padding: spacing.sm,
-    gap: 3,
+    gap: scaleSize(3),
   },
   presetTitle: {
-    fontSize: 11,
-    lineHeight: 13,
+    fontSize: scaleFont(11),
+    lineHeight: scaleFont(13),
     fontWeight: "700",
   },
   presetBody: {
-    fontSize: 10,
-    lineHeight: 14,
+    fontSize: scaleFont(10),
+    lineHeight: scaleFont(14),
   },
   demoButtons: {
     flexDirection: "row",
@@ -1493,21 +1493,21 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     borderWidth: chrome.cardBorderWidth,
     padding: spacing.sm,
-    gap: 4,
+    gap: scaleSize(4),
   },
   demoButtonTitle: {
-    fontSize: 12,
+    fontSize: scaleFont(12),
     fontWeight: "700",
   },
   demoButtonBody: {
-    fontSize: 10,
-    lineHeight: 13,
+    fontSize: scaleFont(10),
+    lineHeight: scaleFont(13),
   },
   syncStatusCard: {
     borderRadius: radius.md,
     borderWidth: 1,
     padding: spacing.sm,
-    gap: 4,
+    gap: scaleSize(4),
   },
   syncStatusHeader: {
     flexDirection: "row",
@@ -1517,33 +1517,33 @@ const styles = StyleSheet.create({
   },
   syncStatusTitle: {
     flex: 1,
-    fontSize: 11,
-    lineHeight: 14,
+    fontSize: scaleFont(11),
+    lineHeight: scaleFont(14),
     fontWeight: "800",
   },
   syncStatusMeta: {
-    fontSize: 9,
-    lineHeight: 11,
+    fontSize: scaleFont(9),
+    lineHeight: scaleFont(11),
     fontWeight: "700",
     textTransform: "uppercase",
   },
   syncStatusBody: {
-    fontSize: 10,
-    lineHeight: 14,
+    fontSize: scaleFont(10),
+    lineHeight: scaleFont(14),
   },
   flushButton: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
+    gap: scaleSize(8),
     borderRadius: radius.md,
     borderWidth: chrome.cardBorderWidth,
-    paddingVertical: 10,
+    paddingVertical: scaleSize(10),
   },
   flushButtonText: {
-    fontSize: 11,
+    fontSize: scaleFont(11),
     fontWeight: "800",
-    letterSpacing: 0.5,
+    letterSpacing: scaleSize(0.5),
     textTransform: "uppercase",
   },
   dimmed: {

@@ -1,12 +1,13 @@
 import Animated from 'react-native-reanimated';
+import { scaleFont, scaleSize } from '@/lib/design-system';
 
 export function HelloWave() {
   return (
     <Animated.Text
       style={{
-        fontSize: 28,
-        lineHeight: 32,
-        marginTop: -6,
+        fontSize: scaleFont(28),
+        lineHeight: scaleFont(32),
+        marginTop: scaleSize(-6),
         animationName: {
           '50%': { transform: [{ rotate: '25deg' }] },
         },

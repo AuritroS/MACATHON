@@ -1,20 +1,33 @@
-import { Platform, type TextStyle, type ViewStyle } from 'react-native';
+import {
+  PixelRatio,
+  Platform,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
+
+export const UI_SCALE = 1.08;
+
+export function scaleSize(value: number): number {
+  return PixelRatio.roundToNearestPixel(value * UI_SCALE);
+}
+
+export const scaleFont = scaleSize;
 
 export const spacing = {
-  xs: 4,
-  sm: 8,
-  md: 12,
-  lg: 16,
-  xl: 20,
-  xxl: 24,
-  xxxl: 32,
+  xs: scaleSize(4),
+  sm: scaleSize(8),
+  md: scaleSize(12),
+  lg: scaleSize(16),
+  xl: scaleSize(20),
+  xxl: scaleSize(24),
+  xxxl: scaleSize(32),
 } as const;
 
 export const radius = {
-  sm: 10,
-  md: 14,
-  lg: 18,
-  xl: 24,
+  sm: scaleSize(10),
+  md: scaleSize(14),
+  lg: scaleSize(18),
+  xl: scaleSize(24),
   pill: 999,
 } as const;
 
@@ -39,57 +52,57 @@ export const fontFamilies = Platform.select({
 export const typography: Record<string, TextStyle> = {
   screenTitle: {
     fontFamily: fontFamilies?.headline,
-    fontSize: 28,
-    lineHeight: 32,
+    fontSize: scaleFont(28),
+    lineHeight: scaleFont(32),
     fontWeight: '700',
-    letterSpacing: -0.4,
+    letterSpacing: scaleSize(-0.4),
   },
   sectionTitle: {
     fontFamily: fontFamilies?.headline,
-    fontSize: 18,
-    lineHeight: 22,
+    fontSize: scaleFont(18),
+    lineHeight: scaleFont(22),
     fontWeight: '700',
   },
   body: {
     fontFamily: fontFamilies?.body,
-    fontSize: 15,
-    lineHeight: 22,
+    fontSize: scaleFont(15),
+    lineHeight: scaleFont(22),
     fontWeight: '500',
   },
   bodyStrong: {
     fontFamily: fontFamilies?.body,
-    fontSize: 15,
-    lineHeight: 22,
+    fontSize: scaleFont(15),
+    lineHeight: scaleFont(22),
     fontWeight: '700',
   },
   label: {
     fontFamily: fontFamilies?.body,
-    fontSize: 11,
-    lineHeight: 14,
+    fontSize: scaleFont(11),
+    lineHeight: scaleFont(14),
     fontWeight: '700',
-    letterSpacing: 1,
+    letterSpacing: scaleSize(1),
     textTransform: 'uppercase',
   },
   tabLabel: {
     fontFamily: fontFamilies?.body,
-    fontSize: 10,
-    lineHeight: 12,
+    fontSize: scaleFont(10),
+    lineHeight: scaleFont(12),
     fontWeight: '700',
-    letterSpacing: 1,
+    letterSpacing: scaleSize(1),
     textTransform: 'uppercase',
   },
   buttonLabel: {
     fontFamily: fontFamilies?.headline,
-    fontSize: 15,
-    lineHeight: 18,
+    fontSize: scaleFont(15),
+    lineHeight: scaleFont(18),
     fontWeight: '800',
-    letterSpacing: 1.2,
+    letterSpacing: scaleSize(1.2),
     textTransform: 'uppercase',
   },
   metric: {
     fontFamily: fontFamilies?.headline,
-    fontSize: 22,
-    lineHeight: 24,
+    fontSize: scaleFont(22),
+    lineHeight: scaleFont(24),
     fontWeight: '700',
   },
 };
@@ -99,8 +112,8 @@ export const chrome = {
   ambientShadow: {
     shadowColor: '#0f172a',
     shadowOpacity: 0.18,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 6,
+    shadowRadius: scaleSize(18),
+    shadowOffset: { width: 0, height: scaleSize(10) },
+    elevation: scaleSize(6),
   } satisfies ViewStyle,
 };

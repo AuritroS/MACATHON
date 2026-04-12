@@ -12,7 +12,7 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import QRCode from 'react-native-qrcode-svg';
 import { getOldestUnsynced } from '@/lib/outbox';
-import { chrome, radius, spacing } from '@/lib/design-system';
+import { chrome, radius, scaleFont, scaleSize, spacing } from '@/lib/design-system';
 import { useTheme } from '@/lib/tokens';
 
 export default function MeshSendScreen() {
@@ -53,7 +53,7 @@ export default function MeshSendScreen() {
           onPress={() => router.back()}
           activeOpacity={0.82}
         >
-          <Ionicons name="chevron-back" size={16} color={theme.textSecondary} />
+          <Ionicons name="chevron-back" size={scaleSize(16)} color={theme.textSecondary} />
           <Text style={[styles.backText, { color: theme.textSecondary }]}>Back</Text>
         </TouchableOpacity>
 
@@ -70,7 +70,7 @@ export default function MeshSendScreen() {
                 { backgroundColor: theme.primarySubtle, borderColor: theme.borderSubtle },
               ]}
             >
-              <Ionicons name="qr-code-outline" size={18} color={theme.primary} />
+              <Ionicons name="qr-code-outline" size={scaleSize(18)} color={theme.primary} />
             </View>
             <View style={styles.heroCopy}>
               <Text style={[styles.eyebrow, { color: theme.textDisabled }]}>
@@ -94,7 +94,7 @@ export default function MeshSendScreen() {
                 },
               ]}
             >
-              <Ionicons name="alert-circle-outline" size={18} color={theme.textMuted} />
+              <Ionicons name="alert-circle-outline" size={scaleSize(18)} color={theme.textMuted} />
               <Text style={[styles.messageText, { color: theme.textMuted }]}>
                 {error}
               </Text>
@@ -107,7 +107,7 @@ export default function MeshSendScreen() {
                   { backgroundColor: '#ffffff', borderColor: theme.borderSubtle },
                 ]}
               >
-                <QRCode value={qrData} size={248} backgroundColor="#ffffff" color="#0f172a" />
+                <QRCode value={qrData} size={scaleSize(248)} backgroundColor="#ffffff" color="#0f172a" />
               </View>
 
               <View style={styles.infoGrid}>
@@ -180,24 +180,24 @@ const styles = StyleSheet.create({
   container: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg,
-    paddingBottom: 40,
+    paddingBottom: scaleSize(40),
     gap: spacing.lg,
   },
   backButton: {
     alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: scaleSize(4),
     borderRadius: radius.md,
     borderWidth: chrome.cardBorderWidth,
     paddingHorizontal: spacing.sm,
-    paddingVertical: 7,
+    paddingVertical: scaleSize(7),
   },
   backText: {
-    fontSize: 11,
+    fontSize: scaleFont(11),
     fontWeight: '700',
     textTransform: 'uppercase',
-    letterSpacing: 0.6,
+    letterSpacing: scaleSize(0.6),
   },
   heroCard: {
     borderRadius: radius.lg,
@@ -212,8 +212,8 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   iconBadge: {
-    width: 36,
-    height: 36,
+    width: scaleSize(36),
+    height: scaleSize(36),
     borderRadius: radius.md,
     borderWidth: chrome.cardBorderWidth,
     alignItems: 'center',
@@ -221,24 +221,24 @@ const styles = StyleSheet.create({
   },
   heroCopy: {
     flex: 1,
-    gap: 3,
+    gap: scaleSize(3),
   },
   eyebrow: {
-    fontSize: 10,
-    lineHeight: 12,
+    fontSize: scaleFont(10),
+    lineHeight: scaleFont(12),
     fontWeight: '800',
     textTransform: 'uppercase',
-    letterSpacing: 0.7,
+    letterSpacing: scaleSize(0.7),
   },
   title: {
-    fontSize: 24,
-    lineHeight: 28,
+    fontSize: scaleFont(24),
+    lineHeight: scaleFont(28),
     fontWeight: '800',
-    letterSpacing: -0.3,
+    letterSpacing: scaleSize(-0.3),
   },
   subtitle: {
-    fontSize: 12,
-    lineHeight: 17,
+    fontSize: scaleFont(12),
+    lineHeight: scaleFont(17),
   },
   qrCard: {
     alignSelf: 'center',
@@ -256,34 +256,34 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: chrome.cardBorderWidth,
     padding: spacing.sm,
-    gap: 2,
+    gap: scaleSize(2),
   },
   infoLabel: {
-    fontSize: 9,
-    lineHeight: 11,
+    fontSize: scaleFont(9),
+    lineHeight: scaleFont(11),
     fontWeight: '800',
-    letterSpacing: 0.6,
+    letterSpacing: scaleSize(0.6),
     textTransform: 'uppercase',
   },
   infoValue: {
-    fontSize: 13,
-    lineHeight: 16,
+    fontSize: scaleFont(13),
+    lineHeight: scaleFont(16),
     fontWeight: '700',
   },
   tipCard: {
     borderRadius: radius.md,
     borderWidth: chrome.cardBorderWidth,
     padding: spacing.sm,
-    gap: 4,
+    gap: scaleSize(4),
   },
   tipTitle: {
-    fontSize: 12,
-    lineHeight: 15,
+    fontSize: scaleFont(12),
+    lineHeight: scaleFont(15),
     fontWeight: '700',
   },
   tipBody: {
-    fontSize: 11,
-    lineHeight: 15,
+    fontSize: scaleFont(11),
+    lineHeight: scaleFont(15),
   },
   messageCard: {
     flexDirection: 'row',
@@ -295,8 +295,8 @@ const styles = StyleSheet.create({
   },
   messageText: {
     flex: 1,
-    fontSize: 12,
-    lineHeight: 17,
+    fontSize: scaleFont(12),
+    lineHeight: scaleFont(17),
   },
   loaderCard: {
     alignItems: 'center',
@@ -308,7 +308,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
   },
   loaderText: {
-    fontSize: 11,
-    lineHeight: 15,
+    fontSize: scaleFont(11),
+    lineHeight: scaleFont(15),
   },
 });

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { StyleSheet, View, FlatList, Text } from "react-native";
 import { supabase } from "../../lib/supabase";
+import { scaleFont, scaleSize } from "@/lib/design-system";
 
 export default function App() {
   const [instruments, setInstruments] = useState([]);
@@ -29,12 +30,13 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: "#fff",
-    paddingTop: 50,
-    paddingHorizontal: 16,
+    paddingTop: scaleSize(50),
+    paddingHorizontal: scaleSize(16),
   },
   item: {
-    padding: 16,
+    padding: scaleSize(16),
     borderBottomWidth: 1,
     borderBottomColor: "#ccc",
+    fontSize: scaleFont(16),
   },
 });

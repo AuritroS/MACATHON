@@ -14,7 +14,7 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { getLocalProfile, saveProfile } from '@/lib/profile-store';
 import { useTheme } from '@/lib/tokens';
-import { chrome, radius, spacing } from '@/lib/design-system';
+import { chrome, radius, scaleFont, scaleSize, spacing } from '@/lib/design-system';
 
 const BLOOD_TYPES = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'unknown'] as const;
 type BloodType = typeof BLOOD_TYPES[number];
@@ -105,7 +105,7 @@ export default function ProfileScreen() {
               ]}
               onPress={() => router.back()}
             >
-              <Ionicons name="close" size={16} color={theme.textSecondary} />
+              <Ionicons name="close" size={scaleSize(16)} color={theme.textSecondary} />
             </TouchableOpacity>
           </View>
 
@@ -264,8 +264,8 @@ const styles = StyleSheet.create({
   },
   sheetHandle: {
     alignSelf: 'center',
-    width: 44,
-    height: 4,
+    width: scaleSize(44),
+    height: scaleSize(4),
     borderRadius: radius.pill,
     marginTop: spacing.sm,
     opacity: 0.6,
@@ -283,18 +283,18 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginBottom: spacing.sm,
   },
-  headerText: { flex: 1, gap: 2 },
+  headerText: { flex: 1, gap: scaleSize(2) },
   title: {
-    fontSize: 13,
-    lineHeight: 15,
+    fontSize: scaleFont(13),
+    lineHeight: scaleFont(15),
     fontWeight: '800',
-    letterSpacing: 0.8,
+    letterSpacing: scaleSize(0.8),
     textTransform: 'uppercase',
   },
-  subtitle: { fontSize: 12, lineHeight: 16 },
+  subtitle: { fontSize: scaleFont(12), lineHeight: scaleFont(16) },
   closeBtn: {
-    width: 32,
-    height: 32,
+    width: scaleSize(32),
+    height: scaleSize(32),
     borderRadius: radius.md,
     borderWidth: chrome.cardBorderWidth,
     alignItems: 'center',
@@ -302,23 +302,23 @@ const styles = StyleSheet.create({
   },
   field: { marginBottom: spacing.md },
   fieldLabel: {
-    fontSize: 10,
-    lineHeight: 12,
+    fontSize: scaleFont(10),
+    lineHeight: scaleFont(12),
     fontWeight: '800',
-    letterSpacing: 0.7,
+    letterSpacing: scaleSize(0.7),
     textTransform: 'uppercase',
-    marginBottom: 6,
+    marginBottom: scaleSize(6),
   },
   input: {
     ...chrome.ambientShadow,
     borderRadius: radius.md,
     borderWidth: chrome.cardBorderWidth,
     paddingHorizontal: spacing.sm,
-    paddingVertical: 10,
-    fontSize: 13,
-    lineHeight: 18,
+    paddingVertical: scaleSize(10),
+    fontSize: scaleFont(13),
+    lineHeight: scaleFont(18),
   },
-  inputMultiline: { minHeight: 60, textAlignVertical: 'top' },
+  inputMultiline: { minHeight: scaleSize(60), textAlignVertical: 'top' },
   bloodTypeGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -327,23 +327,23 @@ const styles = StyleSheet.create({
   btBtn: {
     borderRadius: radius.md,
     borderWidth: chrome.cardBorderWidth,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: scaleSize(10),
+    paddingVertical: scaleSize(6),
   },
-  btBtnText: { fontSize: 11, fontWeight: '700' },
+  btBtnText: { fontSize: scaleFont(11), fontWeight: '700' },
   saveBtn: {
     borderRadius: radius.lg,
-    height: 44,
+    height: scaleSize(44),
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 6,
-    marginTop: 2,
+    marginBottom: scaleSize(6),
+    marginTop: scaleSize(2),
   },
   saveBtnText: {
     color: '#fff',
-    fontSize: 12,
+    fontSize: scaleFont(12),
     fontWeight: '800',
-    letterSpacing: 0.6,
+    letterSpacing: scaleSize(0.6),
     textTransform: 'uppercase',
   },
   dimmed: { opacity: 0.4 },

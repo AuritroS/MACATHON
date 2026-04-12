@@ -8,13 +8,12 @@ import {
   StyleSheet,
   ActivityIndicator,
   Linking,
-  Platform,
 } from "react-native";
 import * as Location from "expo-location";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { useTheme, hazardColors, statusColors } from "@/lib/tokens";
-import { chrome, radius, spacing } from "@/lib/design-system";
+import { useTheme } from "@/lib/tokens";
+import { chrome, radius, scaleFont, scaleSize, spacing } from "@/lib/design-system";
 import {
   buildEarthquakeDetailModel,
   buildGdacsDetailModel,
@@ -360,7 +359,7 @@ function AlertCard({
             { backgroundColor: `${item.accent}18` },
           ]}
         >
-          <Ionicons name={icon} size={16} color={item.accent} />
+          <Ionicons name={icon} size={scaleSize(16)} color={item.accent} />
         </View>
 
         <View style={styles.cardBody}>
@@ -415,7 +414,7 @@ function AlertCard({
         <View style={styles.cardChevron}>
           <Ionicons
             name={expanded ? "chevron-up" : "chevron-down"}
-            size={12}
+            size={scaleSize(12)}
             color={theme.textDisabled}
           />
         </View>
@@ -492,7 +491,7 @@ function AlertDetail({ model }: { model: SelectionDetailModel }) {
             },
           ]}
         >
-          <Ionicons name="open-outline" size={13} color={theme.primary} />
+          <Ionicons name="open-outline" size={scaleSize(13)} color={theme.primary} />
           <Text style={[styles.detailLinkText, { color: theme.primary }]}>
             {model.link.label}
           </Text>
@@ -652,7 +651,7 @@ export default function AlertsScreen() {
             ) : (
               <Ionicons
                 name="location"
-                size={16}
+                size={scaleSize(16)}
                 color={nearbyOnly ? "#fff" : theme.primary}
               />
             )}
@@ -672,7 +671,7 @@ export default function AlertsScreen() {
             {loading ? (
               <ActivityIndicator size="small" color={theme.primary} />
             ) : (
-              <Ionicons name="refresh" size={16} color={theme.primary} />
+              <Ionicons name="refresh" size={scaleSize(16)} color={theme.primary} />
             )}
           </TouchableOpacity>
         </View>
@@ -689,7 +688,7 @@ export default function AlertsScreen() {
             },
           ]}
         >
-          <Ionicons name="search" size={15} color={theme.textDisabled} />
+          <Ionicons name="search" size={scaleSize(15)} color={theme.textDisabled} />
           <TextInput
             style={[styles.searchInput, { color: theme.textPrimary }]}
             value={search}
@@ -702,7 +701,7 @@ export default function AlertsScreen() {
           />
           {search.length > 0 ? (
             <TouchableOpacity onPress={() => setSearch("")}>
-              <Ionicons name="close-circle" size={15} color={theme.textDisabled} />
+              <Ionicons name="close-circle" size={scaleSize(15)} color={theme.textDisabled} />
             </TouchableOpacity>
           ) : null}
         </View>
@@ -785,7 +784,7 @@ export default function AlertsScreen() {
             <View style={styles.emptyWrap}>
               <Ionicons
                 name="checkmark-circle-outline"
-                size={32}
+                size={scaleSize(32)}
                 color={theme.textDisabled}
               />
               <Text style={[styles.emptyText, { color: theme.textMuted }]}>
@@ -821,26 +820,26 @@ const styles = StyleSheet.create({
   },
   headerText: {
     flex: 1,
-    gap: 2,
+    gap: scaleSize(2),
   },
   title: {
-    fontSize: 15,
-    lineHeight: 15,
+    fontSize: scaleFont(15),
+    lineHeight: scaleFont(15),
     fontWeight: "800",
-    letterSpacing: 0.8,
+    letterSpacing: scaleSize(0.8),
     textTransform: "uppercase",
   },
   subtitle: {
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: scaleFont(12),
+    lineHeight: scaleFont(16),
   },
   headerButtons: {
     flexDirection: "row",
     gap: spacing.xs,
   },
   refreshBtn: {
-    width: 35,
-    height: 35,
+    width: scaleSize(35),
+    height: scaleSize(35),
     borderRadius: radius.md,
     borderWidth: chrome.cardBorderWidth,
     alignItems: "center",
@@ -857,12 +856,12 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: chrome.cardBorderWidth,
     paddingHorizontal: spacing.sm,
-    paddingVertical: 10,
+    paddingVertical: scaleSize(10),
   },
   searchInput: {
     flex: 1,
-    fontSize: 13,
-    lineHeight: 16,
+    fontSize: scaleFont(13),
+    lineHeight: scaleFont(16),
   },
   filterRow: {
     marginBottom: spacing.sm,
@@ -875,32 +874,32 @@ const styles = StyleSheet.create({
   filterChip: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
+    gap: scaleSize(5),
     borderRadius: radius.pill,
     borderWidth: chrome.cardBorderWidth,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: scaleSize(10),
+    paddingVertical: scaleSize(6),
   },
   filterChipText: {
-    fontSize: 11,
+    fontSize: scaleFont(11),
     fontWeight: "700",
-    letterSpacing: 0.3,
+    letterSpacing: scaleSize(0.3),
   },
   filterCount: {
     borderRadius: radius.pill,
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    minWidth: 18,
+    paddingHorizontal: scaleSize(5),
+    paddingVertical: scaleSize(1),
+    minWidth: scaleSize(18),
     alignItems: "center",
   },
   filterCountText: {
-    fontSize: 9,
+    fontSize: scaleFont(9),
     fontWeight: "800",
   },
   listContent: {
     paddingHorizontal: spacing.lg,
-    paddingBottom: 96,
-    paddingTop: 25,
+    paddingBottom: scaleSize(96),
+    paddingTop: scaleSize(25),
     gap: spacing.md,
   },
   card: {
@@ -916,8 +915,8 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   iconWrap: {
-    width: 34,
-    height: 34,
+    width: scaleSize(34),
+    height: scaleSize(34),
     borderRadius: radius.sm,
     alignItems: "center",
     justifyContent: "center",
@@ -925,7 +924,7 @@ const styles = StyleSheet.create({
   },
   cardBody: {
     flex: 1,
-    gap: 3,
+    gap: scaleSize(3),
   },
   cardTitleRow: {
     flexDirection: "row",
@@ -935,19 +934,19 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     flex: 1,
-    fontSize: 13,
-    lineHeight: 16,
+    fontSize: scaleFont(13),
+    lineHeight: scaleFont(16),
     fontWeight: "700",
   },
   cardTime: {
-    fontSize: 10,
-    lineHeight: 12,
+    fontSize: scaleFont(10),
+    lineHeight: scaleFont(12),
     fontWeight: "600",
     flexShrink: 0,
   },
   cardSubtitle: {
-    fontSize: 11,
-    lineHeight: 14,
+    fontSize: scaleFont(11),
+    lineHeight: scaleFont(14),
   },
   cardMeta: {
     flexDirection: "row",
@@ -958,13 +957,13 @@ const styles = StyleSheet.create({
   badge: {
     borderRadius: radius.pill,
     borderWidth: 1,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
+    paddingHorizontal: scaleSize(7),
+    paddingVertical: scaleSize(3),
   },
   badgeText: {
-    fontSize: 9,
+    fontSize: scaleFont(9),
     fontWeight: "800",
-    letterSpacing: 0.4,
+    letterSpacing: scaleSize(0.4),
     textTransform: "uppercase",
   },
   cardChevron: {
@@ -978,8 +977,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
   },
   detailSummary: {
-    fontSize: 11,
-    lineHeight: 15,
+    fontSize: scaleFont(11),
+    lineHeight: scaleFont(15),
   },
   detailGrid: {
     flexDirection: "row",
@@ -992,36 +991,36 @@ const styles = StyleSheet.create({
     padding: spacing.xs,
     minWidth: "47%",
     flex: 1,
-    gap: 2,
+    gap: scaleSize(2),
   },
   detailLabel: {
-    fontSize: 9,
+    fontSize: scaleFont(9),
     fontWeight: "800",
-    letterSpacing: 0.5,
+    letterSpacing: scaleSize(0.5),
     textTransform: "uppercase",
   },
   detailValue: {
-    fontSize: 11,
-    lineHeight: 14,
+    fontSize: scaleFont(11),
+    lineHeight: scaleFont(14),
     fontWeight: "500",
   },
   detailValueBold: {
-    fontSize: 12,
-    lineHeight: 15,
+    fontSize: scaleFont(12),
+    lineHeight: scaleFont(15),
     fontWeight: "800",
   },
   detailLink: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: scaleSize(6),
     borderRadius: radius.md,
     borderWidth: 1,
     paddingHorizontal: spacing.sm,
-    paddingVertical: 8,
+    paddingVertical: scaleSize(8),
     alignSelf: "flex-start",
   },
   detailLinkText: {
-    fontSize: 11,
+    fontSize: scaleFont(11),
     fontWeight: "700",
   },
   loadingWrap: {
@@ -1031,17 +1030,17 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   loadingText: {
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: scaleFont(12),
+    lineHeight: scaleFont(16),
   },
   emptyWrap: {
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 64,
+    paddingVertical: scaleSize(64),
     gap: spacing.sm,
   },
   emptyText: {
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: scaleFont(13),
+    lineHeight: scaleFont(18),
   },
 });
