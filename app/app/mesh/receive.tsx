@@ -12,7 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { supabase } from '@/lib/supabase';
 import { getDeviceId } from '@/lib/outbox';
-import { chrome, radius, scaleFont, scaleSize, spacing } from '@/lib/design-system';
+import { chrome, radius, scaleFont, scaleSize, screenGutter, spacing } from '@/lib/design-system';
 import { useTheme } from '@/lib/tokens';
 
 export default function MeshReceiveScreen() {
@@ -215,7 +215,7 @@ const styles = StyleSheet.create({
   },
   screen: {
     flex: 1,
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: screenGutter,
     paddingTop: spacing.lg,
     paddingBottom: spacing.lg,
     gap: spacing.lg,
@@ -326,7 +326,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: radius.lg,
     borderWidth: chrome.cardBorderWidth,
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: screenGutter,
     paddingVertical: spacing.xl,
     gap: spacing.sm,
     ...chrome.ambientShadow,
@@ -348,7 +348,7 @@ const styles = StyleSheet.create({
   },
   primaryButton: {
     borderRadius: radius.md,
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: screenGutter,
     paddingVertical: spacing.sm,
   },
   primaryButtonText: {

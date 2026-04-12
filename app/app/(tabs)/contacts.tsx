@@ -27,7 +27,7 @@ import {
 } from "@/lib/contacts-store";
 import { timeSince } from "@/lib/hazardPresentation";
 import { useTheme, statusColors } from "@/lib/tokens";
-import { chrome, radius, scaleFont, scaleSize, spacing } from "@/lib/design-system";
+import { chrome, radius, scaleFont, scaleSize, screenGutter, spacing } from "@/lib/design-system";
 
 function errorMessage(error: unknown, fallback: string): string {
   if (!error || typeof error !== "object") return fallback;
@@ -594,7 +594,7 @@ export default function ContactsTabScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   listContent: {
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: screenGutter,
     paddingTop: spacing.md,
     paddingBottom: scaleSize(96),
     gap: spacing.sm,

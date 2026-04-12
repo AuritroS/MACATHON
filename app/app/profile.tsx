@@ -14,7 +14,7 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { getLocalProfile, saveProfile } from '@/lib/profile-store';
 import { useTheme } from '@/lib/tokens';
-import { chrome, radius, scaleFont, scaleSize, spacing } from '@/lib/design-system';
+import { chrome, radius, scaleFont, scaleSize, screenGutter, spacing } from '@/lib/design-system';
 
 const BLOOD_TYPES = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'unknown'] as const;
 type BloodType = typeof BLOOD_TYPES[number];
@@ -272,7 +272,7 @@ const styles = StyleSheet.create({
   },
   container: {
     flex: 1,
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: screenGutter,
     paddingTop: spacing.sm,
     paddingBottom: spacing.lg,
   },

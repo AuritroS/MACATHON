@@ -13,7 +13,7 @@ import * as Location from "expo-location";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@/lib/tokens";
-import { chrome, radius, scaleFont, scaleSize, spacing } from "@/lib/design-system";
+import { chrome, radius, scaleFont, scaleSize, screenGutter, spacing } from "@/lib/design-system";
 import {
   buildEarthquakeDetailModel,
   buildGdacsDetailModel,
@@ -678,7 +678,7 @@ export default function AlertsScreen() {
       </View>
 
       {/* Search bar */}
-      <View style={[styles.searchWrap, { paddingHorizontal: spacing.lg }]}>
+      <View style={[styles.searchWrap, { paddingHorizontal: screenGutter }]}>
         <View
           style={[
             styles.searchBar,
@@ -813,7 +813,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-start",
     justifyContent: "space-between",
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: screenGutter,
     paddingTop: spacing.sm,
     paddingBottom: spacing.md,
     borderBottomWidth: 1,
@@ -867,7 +867,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   filterContent: {
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: screenGutter,
     gap: spacing.xs,
     flexDirection: "row",
   },
@@ -897,7 +897,7 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   listContent: {
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: screenGutter,
     paddingBottom: scaleSize(96),
     paddingTop: scaleSize(25),
     gap: spacing.md,

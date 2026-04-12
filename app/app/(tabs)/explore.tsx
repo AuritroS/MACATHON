@@ -15,7 +15,7 @@ import { Ionicons } from "@expo/vector-icons";
 import type * as GeoJSON from "geojson";
 import { supabase } from "@/lib/supabase";
 import { darkTheme, useTheme } from "@/lib/tokens";
-import { chrome, radius, scaleFont, scaleSize, spacing, typography } from "@/lib/design-system";
+import { chrome, radius, scaleFont, scaleSize, screenGutter, spacing, typography } from "@/lib/design-system";
 import { getContacts } from "@/lib/contacts-store";
 import { getLocalProfile } from "@/lib/profile-store";
 import {
@@ -2088,7 +2088,7 @@ const styles = StyleSheet.create({
 
   // ── List view ─────────────────────────────────────────────────────────────
   list: {
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: screenGutter,
     paddingBottom: spacing.xxl,
     paddingTop: spacing.xs,
   },

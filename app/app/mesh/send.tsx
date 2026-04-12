@@ -12,7 +12,7 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import QRCode from 'react-native-qrcode-svg';
 import { getOldestUnsynced } from '@/lib/outbox';
-import { chrome, radius, scaleFont, scaleSize, spacing } from '@/lib/design-system';
+import { chrome, radius, scaleFont, scaleSize, screenGutter, spacing } from '@/lib/design-system';
 import { useTheme } from '@/lib/tokens';
 
 export default function MeshSendScreen() {
@@ -178,7 +178,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   container: {
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: screenGutter,
     paddingTop: spacing.lg,
     paddingBottom: scaleSize(40),
     gap: spacing.lg,

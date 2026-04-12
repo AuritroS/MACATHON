@@ -42,7 +42,14 @@ import {
   SyncStatus,
 } from "@/lib/sync-worker";
 import { useTheme, statusColors, hazardColors } from "@/lib/tokens";
-import { chrome, radius, scaleFont, scaleSize, spacing } from "@/lib/design-system";
+import {
+  chrome,
+  radius,
+  scaleFont,
+  scaleSize,
+  screenGutter,
+  spacing,
+} from "@/lib/design-system";
 
 type TransportMode = "direct" | "queued" | "offline";
 type ConfirmationState = {
@@ -372,7 +379,7 @@ export default function EmergencyScreen() {
               SOS Signal
             </Text>
             <Text style={[styles.subtitle, { color: theme.textMuted }]}>
-              Broadcast your status to your network when every second counts.
+              Broadcast your status to your network and emergency services.
             </Text>
           </View>
           <TouchableOpacity
@@ -385,7 +392,11 @@ export default function EmergencyScreen() {
               },
             ]}
           >
-            <Ionicons name="person" size={scaleSize(16)} color={theme.textSecondary} />
+            <Ionicons
+              name="person"
+              size={scaleSize(16)}
+              color={theme.textSecondary}
+            />
           </TouchableOpacity>
         </View>
 
@@ -408,7 +419,11 @@ export default function EmergencyScreen() {
                 },
               ]}
             >
-              <Ionicons name={network.icon} size={scaleSize(14)} color={network.accent} />
+              <Ionicons
+                name={network.icon}
+                size={scaleSize(14)}
+                color={network.accent}
+              />
               <Text style={[styles.statusChipText, { color: network.accent }]}>
                 {network.label}
               </Text>
@@ -422,7 +437,11 @@ export default function EmergencyScreen() {
                 },
               ]}
             >
-              <Ionicons name="git-network" size={scaleSize(14)} color={transport.accent} />
+              <Ionicons
+                name="git-network"
+                size={scaleSize(14)}
+                color={transport.accent}
+              />
               <Text
                 style={[styles.statusChipText, { color: transport.accent }]}
               >
@@ -592,9 +611,13 @@ export default function EmergencyScreen() {
                 <ActivityIndicator color="#fff" />
               ) : (
                 <>
-                  <Ionicons name="checkmark-circle" size={scaleSize(18)} color="#fff" />
+                  <Ionicons
+                    name="checkmark-circle"
+                    size={scaleSize(18)}
+                    color="#fff"
+                  />
                   <Text style={styles.signalButtonEyebrow}>Recovery</Text>
-                  <Text style={styles.signalButtonTitle}>Send Safe Update</Text>
+                  <Text style={styles.signalButtonTitle}>Safe Update</Text>
                   <Text style={styles.signalButtonBody}>
                     Quick all-clear update for your contacts and dashboard.
                   </Text>
@@ -1053,7 +1076,11 @@ export default function EmergencyScreen() {
               ]}
               onPress={() => void flushOutbox()}
             >
-              <Ionicons name="refresh" size={scaleSize(15)} color={theme.primary} />
+              <Ionicons
+                name="refresh"
+                size={scaleSize(15)}
+                color={theme.primary}
+              />
               <Text style={[styles.flushButtonText, { color: theme.primary }]}>
                 Retry Saved Items
               </Text>
@@ -1120,7 +1147,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   container: {
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: screenGutter,
     paddingTop: spacing.lg,
     paddingBottom: scaleSize(96),
     gap: spacing.lg,
