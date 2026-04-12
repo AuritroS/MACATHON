@@ -1,10 +1,10 @@
-# <project-name>
+# CrisisMapr
 
 **An offline-first emergency coordination system for disasters, outages, and degraded networks.**
 
 When disaster hits, communication infrastructure is often the first thing to break. People can still report danger, injuries, and location from their phones, but cloud-dependent systems fail the moment those reports cannot leave the device.
 
-`<project-name>` is built for that failure mode. Every emergency report is stored locally first, then delivered through whatever path becomes available: live internet, delayed reconnect, satellite-style fallback, or QR-based device relay. Once delivered, reports appear in a realtime command dashboard alongside live hazard data for dispatch and situational awareness.
+`CrisisMapr` is built for that failure mode. Every emergency report is stored locally first, then delivered through whatever path becomes available: live internet, delayed reconnect, satellite-style fallback, or QR-based device relay. Once delivered, reports appear in a realtime command dashboard alongside live hazard data for dispatch and situational awareness.
 
 ## At A Glance
 
@@ -20,7 +20,7 @@ flowchart LR
         NET -->|"down"| DEAD["Message lost"]:::failure
     end
 
-    subgraph Resilient["<project-name>"]
+    subgraph Resilient["CrisisMapr"]
         direction LR
         U2["Field user"] --> LOCAL["Saved to device<br/>instantly"]:::success
         LOCAL --> T1["Online<br/>direct"]
@@ -213,5 +213,4 @@ npm run start
 
 ## Links
 
-- Demo video: `[add link]`
-- Devpost: `[add link]`
+- Devpost: `https://devpost.com/software/crisismapr`
