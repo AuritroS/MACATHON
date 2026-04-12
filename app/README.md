@@ -1,50 +1,34 @@
-# Welcome to your Expo app 👋
+# <project-name> Mobile App
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+This directory contains the field app for `<project-name>`.
 
-## Get started
+The mobile app is responsible for collecting emergency reports at the edge of the network and keeping them durable until delivery succeeds. It handles report capture, local persistence, connectivity-aware retry, and QR-based relay between devices.
 
-1. Install dependencies
+## Responsibilities
 
-   ```bash
-   npm install
-   ```
+- capture `DANGER` / `SAFE` status and triage details
+- attach location and packet metadata at source
+- write packets to the local `expo-sqlite` outbox
+- monitor connectivity state
+- retry delivery through `direct`, `queued`, `satellite`, and `mesh` paths
+- support QR send and receive for device-to-device relay
 
-2. Start the app
+## Stack
 
-   ```bash
-   npx expo start
-   ```
+- React Native 0.81
+- Expo 54
+- Expo Router
+- `expo-sqlite`
+- `expo-camera`
+- `expo-location`
+- `@react-native-community/netinfo`
+- Supabase
 
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Run
 
 ```bash
-npm run reset-project
+npm install
+npm run start
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+For the full system overview, architecture, and environment setup, see the root [README](../README.md).
