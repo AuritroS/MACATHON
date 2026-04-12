@@ -45,12 +45,10 @@ import { useTheme, statusColors, hazardColors } from "@/lib/tokens";
 import { chrome, radius, spacing } from "@/lib/design-system";
 
 type TransportMode = "direct" | "queued" | "offline";
-type ConfirmationState =
-  | {
-      kind: "SAFE" | "DANGER";
-      message: string;
-    }
-  | null;
+type ConfirmationState = {
+  kind: "SAFE" | "DANGER";
+  message: string;
+} | null;
 
 const SEVERITIES: { key: Severity; label: string }[] = [
   { key: "low", label: "Low" },
@@ -190,15 +188,16 @@ export default function EmergencyScreen() {
   const [lastDelivery, setLastDelivery] = useState<DeliveryInfo | null>(
     getLastDelivery(),
   );
-  const [simulatedTier, setSimulatedTierState] = useState<ConnectivityTier | null>(
-    getSimulatedTier(),
-  );
+  const [simulatedTier, setSimulatedTierState] =
+    useState<ConnectivityTier | null>(getSimulatedTier());
   const [demoFailureMode, setDemoFailureModeState] =
     useState<DemoFailureMode>(getDemoFailureMode());
   const [syncStatus, setSyncStatus] = useState<SyncStatus | null>(
     getLastSyncStatus(),
   );
-  const [sendingKind, setSendingKind] = useState<"SAFE" | "DANGER" | null>(null);
+  const [sendingKind, setSendingKind] = useState<"SAFE" | "DANGER" | null>(
+    null,
+  );
   const [confirmation, setConfirmation] = useState<ConfirmationState>(null);
   const [triageOpen, setTriageOpen] = useState(false);
   const [isTrapped, setIsTrapped] = useState(false);
@@ -208,7 +207,9 @@ export default function EmergencyScreen() {
   const [severity, setSeverity] = useState<Severity>("high");
   const [note, setNote] = useState("");
   const initialized = useRef(false);
-  const confirmationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const confirmationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
 
   const refreshCount = useCallback(async () => {
     const count = await getUnsyncedCount();
@@ -345,7 +346,11 @@ export default function EmergencyScreen() {
       active: unsyncedCount > 0 && connTier !== "direct",
       accent: hazardColors.storm,
     },
-    { label: "Network", active: connTier === "direct", accent: statusColors.SAFE },
+    {
+      label: "Network",
+      active: connTier === "direct",
+      accent: statusColors.SAFE,
+    },
   ];
   const confirmationAccent =
     confirmation?.kind === "DANGER" ? statusColors.DANGER : statusColors.SAFE;
@@ -418,7 +423,9 @@ export default function EmergencyScreen() {
               ]}
             >
               <Ionicons name="git-network" size={14} color={transport.accent} />
-              <Text style={[styles.statusChipText, { color: transport.accent }]}>
+              <Text
+                style={[styles.statusChipText, { color: transport.accent }]}
+              >
                 {transport.label}
               </Text>
             </View>
@@ -478,7 +485,9 @@ export default function EmergencyScreen() {
                   style={[
                     styles.transportNode,
                     {
-                      borderColor: stage.active ? stage.accent : theme.borderSubtle,
+                      borderColor: stage.active
+                        ? stage.accent
+                        : theme.borderSubtle,
                       backgroundColor: stage.active
                         ? `${stage.accent}18`
                         : theme.surfaceLow,
@@ -489,7 +498,9 @@ export default function EmergencyScreen() {
                     style={[
                       styles.transportNodeText,
                       {
-                        color: stage.active ? theme.textPrimary : theme.textDisabled,
+                        color: stage.active
+                          ? theme.textPrimary
+                          : theme.textDisabled,
                       },
                     ]}
                   >
@@ -535,10 +546,7 @@ export default function EmergencyScreen() {
                 color={confirmationAccent}
               />
               <Text
-                style={[
-                  styles.confirmationText,
-                  { color: confirmationAccent },
-                ]}
+                style={[styles.confirmationText, { color: confirmationAccent }]}
               >
                 {confirmation.message}
               </Text>
@@ -610,11 +618,14 @@ export default function EmergencyScreen() {
               activeOpacity={0.82}
             >
               <View style={styles.triageHeaderText}>
-                <Text style={[styles.triageTitle, { color: theme.textPrimary }]}>
+                <Text
+                  style={[styles.triageTitle, { color: theme.textPrimary }]}
+                >
                   Optional Triage Details
                 </Text>
                 <Text style={[styles.triageSub, { color: theme.textMuted }]}>
-                  Keep this lightweight. Add details only if you can do it safely.
+                  Keep this lightweight. Add details only if you can do it
+                  safely.
                 </Text>
               </View>
               <Ionicons
@@ -659,11 +670,19 @@ export default function EmergencyScreen() {
                   ]}
                 >
                   <View style={styles.peopleTextBlock}>
-                    <Text style={[styles.rowTitle, { color: theme.textPrimary }]}>
+                    <Text
+                      style={[styles.rowTitle, { color: theme.textPrimary }]}
+                    >
                       How many people are with you?
                     </Text>
-                    <Text style={[styles.rowDescription, { color: theme.textMuted }]}>
-                      Include yourself and anyone nearby who needs to be counted together.
+                    <Text
+                      style={[
+                        styles.rowDescription,
+                        { color: theme.textMuted },
+                      ]}
+                    >
+                      Include yourself and anyone nearby who needs to be counted
+                      together.
                     </Text>
                   </View>
                   <View style={styles.peopleCounter}>
@@ -675,13 +694,22 @@ export default function EmergencyScreen() {
                           borderColor: theme.borderSubtle,
                         },
                       ]}
-                      onPress={() => setPeopleCount((value) => Math.max(1, value - 1))}
+                      onPress={() =>
+                        setPeopleCount((value) => Math.max(1, value - 1))
+                      }
                     >
-                      <Text style={[styles.peopleButton, { color: theme.textSecondary }]}>
+                      <Text
+                        style={[
+                          styles.peopleButton,
+                          { color: theme.textSecondary },
+                        ]}
+                      >
                         -
                       </Text>
                     </TouchableOpacity>
-                    <Text style={[styles.peopleValue, { color: theme.textPrimary }]}>
+                    <Text
+                      style={[styles.peopleValue, { color: theme.textPrimary }]}
+                    >
                       {peopleCount}
                     </Text>
                     <TouchableOpacity
@@ -692,9 +720,16 @@ export default function EmergencyScreen() {
                           borderColor: theme.borderSubtle,
                         },
                       ]}
-                      onPress={() => setPeopleCount((value) => Math.min(99, value + 1))}
+                      onPress={() =>
+                        setPeopleCount((value) => Math.min(99, value + 1))
+                      }
                     >
-                      <Text style={[styles.peopleButton, { color: theme.textSecondary }]}>
+                      <Text
+                        style={[
+                          styles.peopleButton,
+                          { color: theme.textSecondary },
+                        ]}
+                      >
                         +
                       </Text>
                     </TouchableOpacity>
@@ -809,10 +844,14 @@ export default function EmergencyScreen() {
                   size={18}
                   color={theme.textPrimary}
                 />
-                <Text style={[styles.demoButtonTitle, { color: theme.textPrimary }]}>
+                <Text
+                  style={[styles.demoButtonTitle, { color: theme.textPrimary }]}
+                >
                   Send
                 </Text>
-                <Text style={[styles.demoButtonBody, { color: theme.textFaint }]}>
+                <Text
+                  style={[styles.demoButtonBody, { color: theme.textFaint }]}
+                >
                   Show a code so another phone can take your update.
                 </Text>
               </TouchableOpacity>
@@ -832,10 +871,14 @@ export default function EmergencyScreen() {
                   size={18}
                   color={theme.textPrimary}
                 />
-                <Text style={[styles.demoButtonTitle, { color: theme.textPrimary }]}>
+                <Text
+                  style={[styles.demoButtonTitle, { color: theme.textPrimary }]}
+                >
                   Scan
                 </Text>
-                <Text style={[styles.demoButtonBody, { color: theme.textFaint }]}>
+                <Text
+                  style={[styles.demoButtonBody, { color: theme.textFaint }]}
+                >
                   Scan a code from another phone and save the update.
                 </Text>
               </TouchableOpacity>
@@ -885,7 +928,9 @@ export default function EmergencyScreen() {
                           backgroundColor: active
                             ? theme.primarySubtle
                             : theme.surfaceHigh,
-                          borderColor: active ? theme.primary : theme.borderSubtle,
+                          borderColor: active
+                            ? theme.primary
+                            : theme.borderSubtle,
                         },
                       ]}
                       onPress={() =>
@@ -898,7 +943,11 @@ export default function EmergencyScreen() {
                       <Text
                         style={[
                           styles.presetTitle,
-                          { color: active ? theme.textPrimary : theme.textSecondary },
+                          {
+                            color: active
+                              ? theme.textPrimary
+                              : theme.textSecondary,
+                          },
                         ]}
                       >
                         {preset.label}
@@ -944,7 +993,11 @@ export default function EmergencyScreen() {
                       <Text
                         style={[
                           styles.presetTitle,
-                          { color: active ? theme.textPrimary : theme.textSecondary },
+                          {
+                            color: active
+                              ? theme.textPrimary
+                              : theme.textSecondary,
+                          },
                         ]}
                       >
                         {preset.label}
@@ -973,10 +1026,14 @@ export default function EmergencyScreen() {
               ]}
             >
               <View style={styles.syncStatusHeader}>
-                <Text style={[styles.syncStatusTitle, { color: syncStatusAccent }]}>
+                <Text
+                  style={[styles.syncStatusTitle, { color: syncStatusAccent }]}
+                >
                   {syncStatus?.title ?? "Ready"}
                 </Text>
-                <Text style={[styles.syncStatusMeta, { color: theme.textDisabled }]}>
+                <Text
+                  style={[styles.syncStatusMeta, { color: theme.textDisabled }]}
+                >
                   {simulatedTier ? `Set to ${simulatedTier}` : "Live network"}
                 </Text>
               </View>
@@ -1358,17 +1415,13 @@ const styles = StyleSheet.create({
     gap: 6,
     borderRadius: radius.md,
     borderWidth: 1,
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
     paddingVertical: 6,
-  },
-  severityDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
   },
   severityText: {
     fontSize: 11,
     fontWeight: "700",
+    marginRight: 5,
   },
   notesInput: {
     minHeight: 92,

@@ -39,7 +39,12 @@ export default function RootLayout() {
         <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
         <Stack.Screen
           name="profile"
-          options={{ presentation: 'modal', headerShown: false }}
+          options={{
+            presentation: 'transparentModal',
+            animation: 'slide_from_bottom',
+            headerShown: false,
+            contentStyle: { backgroundColor: 'transparent' },
+          }}
         />
         <Stack.Screen name="mesh/send" options={{ headerShown: false }} />
         <Stack.Screen name="mesh/receive" options={{ headerShown: false }} />

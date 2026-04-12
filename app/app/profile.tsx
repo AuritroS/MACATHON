@@ -5,11 +5,11 @@ import {
   TextInput,
   TouchableOpacity,
   StyleSheet,
-  ScrollView,
   Alert,
   ActivityIndicator,
+  Pressable,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { getLocalProfile, saveProfile } from '@/lib/profile-store';
@@ -21,6 +21,7 @@ type BloodType = typeof BLOOD_TYPES[number];
 
 export default function ProfileScreen() {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const [loading, setLoading]         = useState(true);
   const [saving, setSaving]           = useState(false);
   const [displayName, setDisplayName] = useState('');
@@ -66,151 +67,163 @@ export default function ProfileScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]}>
-        <ActivityIndicator color={theme.primary} style={{ marginTop: 60 }} />
+      <SafeAreaView style={styles.overlay} edges={['top']}>
+        <View style={[styles.loadingSheet, { backgroundColor: theme.surface }]}>
+          <ActivityIndicator color={theme.primary} />
+        </View>
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]}>
-      <ScrollView contentContainerStyle={styles.container} bounces={false} keyboardShouldPersistTaps="handled">
-        <View style={styles.headerRow}>
-          <View style={styles.headerText}>
-            <Text style={[styles.title, { color: theme.textPrimary }]}>Profile</Text>
-            <Text style={[styles.subtitle, { color: theme.textMuted }]}>
-              Emergency identity and response details.
-            </Text>
+    <SafeAreaView style={styles.overlay} edges={['top']}>
+      <Pressable style={styles.scrim} onPress={() => router.back()} />
+      <View
+        style={[
+          styles.sheet,
+          { backgroundColor: theme.surface, borderColor: theme.borderSubtle },
+        ]}
+      >
+        <View
+          style={[
+            styles.sheetHandle,
+            { backgroundColor: theme.textDisabled },
+          ]}
+        />
+        <View style={[styles.container, { paddingBottom: spacing.xl + insets.bottom }]}>
+          <View style={styles.headerRow}>
+            <View style={styles.headerText}>
+              <Text style={[styles.title, { color: theme.textPrimary }]}>Profile</Text>
+              <Text style={[styles.subtitle, { color: theme.textMuted }]}>
+                Emergency identity and response details.
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={[
+                styles.closeBtn,
+                { backgroundColor: theme.surface, borderColor: theme.borderSubtle },
+              ]}
+              onPress={() => router.back()}
+            >
+              <Ionicons name="close" size={16} color={theme.textSecondary} />
+            </TouchableOpacity>
           </View>
+
+          <Field label="Display Name *" theme={theme}>
+            <TextInput
+              style={[
+                styles.input,
+                {
+                  backgroundColor: theme.surface,
+                  color: theme.textSecondary,
+                  borderColor: theme.borderSubtle,
+                },
+              ]}
+              value={displayName}
+              onChangeText={setDisplayName}
+              placeholder="e.g. Alex Chen"
+              placeholderTextColor={theme.textDisabled}
+            />
+          </Field>
+
+          <Field label="Full Name" theme={theme}>
+            <TextInput
+              style={[
+                styles.input,
+                {
+                  backgroundColor: theme.surface,
+                  color: theme.textSecondary,
+                  borderColor: theme.borderSubtle,
+                },
+              ]}
+              value={fullName}
+              onChangeText={setFullName}
+              placeholder="For official records"
+              placeholderTextColor={theme.textDisabled}
+            />
+          </Field>
+
+          <Field label="Phone" theme={theme}>
+            <TextInput
+              style={[
+                styles.input,
+                {
+                  backgroundColor: theme.surface,
+                  color: theme.textSecondary,
+                  borderColor: theme.borderSubtle,
+                },
+              ]}
+              value={phone}
+              onChangeText={setPhone}
+              placeholder="+1 555 000 0000"
+              placeholderTextColor={theme.textDisabled}
+              keyboardType="phone-pad"
+            />
+          </Field>
+
+          <Field label="Blood Type" theme={theme}>
+            <View style={styles.bloodTypeGrid}>
+              {BLOOD_TYPES.map(bt => (
+                <TouchableOpacity
+                  key={bt}
+                  style={[
+                    styles.btBtn,
+                    {
+                      borderColor: theme.borderSubtle,
+                      backgroundColor: theme.surface,
+                    },
+                    bloodType === bt && {
+                      backgroundColor: theme.primary,
+                      borderColor: theme.primary,
+                    },
+                  ]}
+                  onPress={() => setBloodType(prev => (prev === bt ? '' : bt))}
+                >
+                  <Text style={[
+                    styles.btBtnText,
+                    { color: theme.textMuted },
+                    bloodType === bt && { color: '#fff' }
+                  ]}>
+                    {bt === 'unknown' ? 'Unknown' : bt}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </Field>
+
+          <Field label="Medical Notes" theme={theme}>
+            <TextInput
+              style={[
+                styles.input,
+                styles.inputMultiline,
+                {
+                  backgroundColor: theme.surface,
+                  color: theme.textSecondary,
+                  borderColor: theme.borderSubtle,
+                },
+              ]}
+              value={medicalNotes}
+              onChangeText={setMedicalNotes}
+              placeholder="Allergies, conditions, medications…"
+              placeholderTextColor={theme.textDisabled}
+              multiline
+              numberOfLines={3}
+            />
+          </Field>
+
           <TouchableOpacity
-            style={[
-              styles.closeBtn,
-              { backgroundColor: theme.surface, borderColor: theme.borderSubtle },
-            ]}
-            onPress={() => router.back()}
+            style={[styles.saveBtn, { backgroundColor: theme.primary }, saving && styles.dimmed]}
+            onPress={handleSave}
+            disabled={saving}
+            activeOpacity={0.8}
           >
-            <Ionicons name="close" size={16} color={theme.textSecondary} />
+            {saving
+              ? <ActivityIndicator color="#fff" />
+              : <Text style={styles.saveBtnText}>SAVE PROFILE</Text>
+            }
           </TouchableOpacity>
         </View>
-
-        <Field label="Display Name *" theme={theme}>
-          <TextInput
-            style={[
-              styles.input,
-              {
-                backgroundColor: theme.surface,
-                color: theme.textSecondary,
-                borderColor: theme.borderSubtle,
-              },
-            ]}
-            value={displayName}
-            onChangeText={setDisplayName}
-            placeholder="e.g. Alex Chen"
-            placeholderTextColor={theme.textDisabled}
-          />
-        </Field>
-
-        <Field label="Full Name" theme={theme}>
-          <TextInput
-            style={[
-              styles.input,
-              {
-                backgroundColor: theme.surface,
-                color: theme.textSecondary,
-                borderColor: theme.borderSubtle,
-              },
-            ]}
-            value={fullName}
-            onChangeText={setFullName}
-            placeholder="For official records"
-            placeholderTextColor={theme.textDisabled}
-          />
-        </Field>
-
-        <Field label="Phone" theme={theme}>
-          <TextInput
-            style={[
-              styles.input,
-              {
-                backgroundColor: theme.surface,
-                color: theme.textSecondary,
-                borderColor: theme.borderSubtle,
-              },
-            ]}
-            value={phone}
-            onChangeText={setPhone}
-            placeholder="+1 555 000 0000"
-            placeholderTextColor={theme.textDisabled}
-            keyboardType="phone-pad"
-          />
-        </Field>
-
-        <Field label="Blood Type" theme={theme}>
-          <View style={styles.bloodTypeGrid}>
-            {BLOOD_TYPES.map(bt => (
-              <TouchableOpacity
-                key={bt}
-                style={[
-                  styles.btBtn,
-                  {
-                    borderColor: theme.borderSubtle,
-                    backgroundColor: theme.surface,
-                  },
-                  bloodType === bt && {
-                    backgroundColor: theme.primary,
-                    borderColor: theme.primary,
-                  },
-                ]}
-                onPress={() => setBloodType(prev => (prev === bt ? '' : bt))}
-              >
-                <Text style={[
-                  styles.btBtnText,
-                  { color: theme.textMuted },
-                  bloodType === bt && { color: '#fff' }
-                ]}>
-                  {bt === 'unknown' ? 'Unknown' : bt}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </Field>
-
-        <Field label="Medical Notes" theme={theme}>
-          <TextInput
-            style={[
-              styles.input,
-              styles.inputMultiline,
-              {
-                backgroundColor: theme.surface,
-                color: theme.textSecondary,
-                borderColor: theme.borderSubtle,
-              },
-            ]}
-            value={medicalNotes}
-            onChangeText={setMedicalNotes}
-            placeholder="Allergies, conditions, medications…"
-            placeholderTextColor={theme.textDisabled}
-            multiline
-            numberOfLines={3}
-          />
-        </Field>
-
-        <TouchableOpacity
-          style={[styles.saveBtn, { backgroundColor: theme.primary }, saving && styles.dimmed]}
-          onPress={handleSave}
-          disabled={saving}
-          activeOpacity={0.8}
-        >
-          {saving
-            ? <ActivityIndicator color="#fff" />
-            : <Text style={styles.saveBtnText}>SAVE PROFILE</Text>
-          }
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.skipBtn} onPress={() => router.back()}>
-          <Text style={[styles.skipBtnText, { color: theme.textMuted }]}>Skip for now</Text>
-        </TouchableOpacity>
-      </ScrollView>
+      </View>
     </SafeAreaView>
   );
 }
@@ -225,18 +238,50 @@ function Field({ label, theme, children }: { label: string; theme: any; children
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1 },
+  overlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(7,9,13,0.42)',
+  },
+  scrim: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  loadingSheet: {
+    alignSelf: 'stretch',
+    minHeight: '66%',
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sheet: {
+    height: '66%',
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    borderWidth: chrome.cardBorderWidth,
+    borderBottomWidth: 0,
+    overflow: 'hidden',
+  },
+  sheetHandle: {
+    alignSelf: 'center',
+    width: 44,
+    height: 4,
+    borderRadius: radius.pill,
+    marginTop: spacing.sm,
+    opacity: 0.6,
+  },
   container: {
+    flex: 1,
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
-    paddingBottom: 28,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.lg,
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
     gap: spacing.sm,
-    marginBottom: spacing.md,
+    marginBottom: spacing.sm,
   },
   headerText: { flex: 1, gap: 2 },
   title: {
@@ -255,7 +300,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  field: { marginBottom: spacing.lg },
+  field: { marginBottom: spacing.md },
   fieldLabel: {
     fontSize: 10,
     lineHeight: 12,
@@ -273,7 +318,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
   },
-  inputMultiline: { minHeight: 72, textAlignVertical: 'top' },
+  inputMultiline: { minHeight: 60, textAlignVertical: 'top' },
   bloodTypeGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -291,8 +336,8 @@ const styles = StyleSheet.create({
     height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 8,
-    marginTop: 4,
+    marginBottom: 6,
+    marginTop: 2,
   },
   saveBtnText: {
     color: '#fff',
@@ -301,7 +346,5 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
     textTransform: 'uppercase',
   },
-  skipBtn: { alignItems: 'center', paddingVertical: 12 },
-  skipBtnText: { fontSize: 12 },
   dimmed: { opacity: 0.4 },
 });
