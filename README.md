@@ -1,4 +1,8 @@
-# CrisisMapr
+# CrisisMapr 
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/ddaeec99-98ca-4d05-a729-80f42151c561" alt="Web Dashboard" width="70%" />
+  <img src="https://github.com/user-attachments/assets/750b7d0f-0bd8-4ce8-932c-31c3be24cd9f" alt="Mobile App" width="25%" />
+</p>
 
 **An offline-first emergency coordination system for disasters, outages, and degraded networks.**
 
@@ -213,4 +217,4 @@ npm run start
 
 ## Links
 
-- Devpost: `https://devpost.com/software/crisismapr`
+- Devpost: https://devpost.com/software/crisismapr
