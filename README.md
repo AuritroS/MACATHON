@@ -1,3 +1,4 @@
+
 # CrisisMapr 
 <p align="center">
   <img src="https://github.com/user-attachments/assets/ddaeec99-98ca-4d05-a729-80f42151c561" alt="Web Dashboard" width="70%" />
@@ -13,68 +14,11 @@ When disaster hits, communication infrastructure is often the first thing to bre
 ## At A Glance
 
 The first diagram shows the problem. The second shows the implementation in this repository.
+#### Problem
+<img width="80%" alt="problem" src="https://github.com/user-attachments/assets/28f2c89c-a87e-4873-bd5f-9b7cf2e6f290" />
 
-```mermaid
-flowchart LR
-    OUTAGE["Disaster strikes<br/>network fails"]:::outage
-
-    subgraph Conventional["Conventional apps"]
-        direction LR
-        U1["Field user"] --> NET["Cell network"]
-        NET -->|"down"| DEAD["Message lost"]:::failure
-    end
-
-    subgraph Resilient["CrisisMapr"]
-        direction LR
-        U2["Field user"] --> LOCAL["Saved to device<br/>instantly"]:::success
-        LOCAL --> T1["Online<br/>direct"]
-        LOCAL --> T2["Offline<br/>queued"]
-        LOCAL --> T3["No signal<br/>satellite"]
-        LOCAL --> T4["No comms<br/>QR relay"]
-        T1 --> DASH1["Responder<br/>dashboard"]
-        T2 --> DASH1
-        T3 --> DASH1
-        T4 --> DASH1
-    end
-
-    OUTAGE -. knocks out .-> NET
-    OUTAGE -. cannot stop .-> LOCAL
-
-    classDef outage fill:#fff7ed,stroke:#f97316,color:#7c2d12;
-    classDef failure fill:#fef2f2,stroke:#ef4444,color:#7f1d1d;
-    classDef success fill:#eff6ff,stroke:#2563eb,color:#1e3a8a;
-```
-
-```mermaid
-flowchart TD
-    UI["Mobile UI<br/>DANGER / SAFE + triage"]
-    PB["Packet builder"]
-    DB[("SQLite outbox")]
-    CM["Connectivity manager"]
-    SW["Sync worker<br/>5s retry loop"]
-
-    PATH{"Delivery path"}
-    P1["direct"]
-    P2["queued"]
-    P3["satellite"]
-    P4["mesh relay"]
-
-    SB[("Supabase<br/>emergency_packets")]
-    RT["Realtime subscriptions"]
-    DASH["Web dashboard<br/>Mapbox + live incident stream"]
-
-    UI --> PB --> DB
-    DB --> SW
-    CM --> SW
-    SW --> PATH
-
-    PATH --> P1 --> SB
-    PATH --> P2 --> SB
-    PATH --> P3 --> SB
-    PATH --> P4 --> SB
-
-    SB --> RT --> DASH
-```
+#### Implementation
+<img width="50%" alt="implementation" src="https://github.com/user-attachments/assets/1b78c992-c1f0-4958-8b12-757b1621b7d7" />
 
 ## What The System Does
 
